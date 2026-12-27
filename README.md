@@ -21,26 +21,28 @@ Installeren of een account is niet nodig. Op het startscherm staat een verzonnen
 
 ## Internet en updates
 
-De verwachting en de plaatsnamen komen van `api.open-meteo.com` en `geocoding-api.open-meteo.com`. Die krijgen je zoekwoord en de punten op je route, afgerond op ongeveer 1 kilometer. Gekozen plaatsen worden alleen in je browser bewaard.
+De verwachting en de plaatsnamen komen van `gpsgadget.buienradar.nl`, `api.open-meteo.com` en `geocoding-api.open-meteo.com`. Die krijgen je zoekwoord en de punten op je route, afgerond op ongeveer 1 kilometer. Gekozen plaatsen worden alleen in je browser bewaard.
 
 Het programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is; uitzetten kan bij *Uitleg*. Met *Bijwerken* vervangt het zichzelf in Chrome en Edge. In andere browsers download je zo het nieuwe bestand.
 
 ## Hoe het rekent
 
-Het programma gebruikt neerslag per kwartier uit ICON-D2, een model van de Duitse weerdienst. Voor elke vertrektijd telt het de regen op die valt op de plek waar je op dat moment bent. Omdat een bui eerder of later kan komen, telt de regen bij een kwartier eerder en een kwartier later vertrekken samen voor de helft mee. Bij bijna gelijke tijden wint de vroegste.
+De eerste twee uur komen van de regenradar van Buienradar, per 5 minuten. Daarna gebruikt het programma neerslag per kwartier uit ICON-D2, een model van de Duitse weerdienst. Is een van de twee niet bereikbaar, dan rekent het met de andere en meldt het dat. Voor elke vertrektijd telt het de regen op die valt op de plek waar je op dat moment bent. Omdat een bui eerder of later kan komen, telt de regen bij een kwartier eerder en een kwartier later vertrekken samen voor de helft mee. Bij bijna gelijke tijden wint de vroegste.
 
 ## Waar je op moet letten
 
-- Het is een verwachting en geen regenradar. Buien kunnen eerder, later of ernaast vallen, vooral in de zomer.
+- Het is een verwachting. Buien kunnen eerder, later of ernaast vallen, vooral in de zomer.
+- Tussen radar en model, na ongeveer twee uur, kan de verwachting verspringen.
 - De route is een rechte lijn met een gelijkmatige snelheid.
 - De voorgestelde duur gaat uit van 16 km/u op de fiets en 5 km/u lopend.
 - De grenzen voor droog (onder 0,05 mm), nat (vanaf 0,3 mm) en doornat (vanaf 1 mm) zijn zelf gekozen.
 - Buiten het gebied van ICON-D2 kiest de weerdienst een ander model. Dat heeft vaak alleen waarden per uur; het programma meldt dat.
-- Getest in Chromium. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
+- Getest in Chromium, met de echte regenradar en het echte zoeken naar plaatsen. Het weermodel is nog alleen met verzonnen antwoorden getest. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
 
 ## Bronnen
 
-- Weergegevens: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), gratis voor niet-commercieel gebruik. Omgerekend naar regen per reis.
+- Regenradar: [Buienradar.nl](https://www.buienradar.nl).
+- Weermodel: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), gratis voor niet-commercieel gebruik. Omgerekend naar regen per reis.
 - Plaatsnamen: [GeoNames](https://www.geonames.org/), via Open-Meteo.
 
 ## Voor ontwikkelaars

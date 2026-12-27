@@ -1,9 +1,9 @@
 'use strict';
 // The screen. kit.js supplies $, el, t, num, recall, remember and start. Its Clear button (here "Refresh") loads the page again.
-const HOURS = [2, 3, 4, 6, 12], REFRESH = 10 * MIN, API = 'https://api.open-meteo.com/v1/forecast', GEO = 'https://geocoding-api.open-meteo.com/v1/search';
+const HOURS = [2, 3, 4, 6, 12], REFRESH = 10 * MIN, API = 'https://api.open-meteo.com/v1/forecast', RADAR = 'https://gpsgadget.buienradar.nl/data/raintext', GEO = 'https://geocoding-api.open-meteo.com/v1/search';
 const empty = { from: null, to: null, mode: 'bike', minutes: 30, early: '', hours: 4 };
 let trip = { ...empty, ...recall('trip', {}) };
-let data = null;     // { places, chances, coarse, at } of the current route
+let data = null;     // { places, chances, radar, model, coarse, at } of the current route
 let example = false, busy = false, problem = null, picked = null, plan = null, target = 'from', request = 0;
 
 const clock = (ms) => new Date(ms).toLocaleTimeString(lang === 'nl' ? 'nl-NL' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -17,23 +17,36 @@ async function ask(params) {
   if (!r.ok || !body) throw Object.assign(new Error(body?.reason ?? r.status), { status: r.status });
   return body;
 }
+async function askRadar(point) {
+  if (!Calc.inRadar(point)) return [];
+  try {
+    const r = await fetch(`${RADAR}?${new URLSearchParams(point)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+    return r.ok ? Calc.radar(await r.text(), Date.now()) : [];
+  } catch { return []; }
+}
+// ICON-D2 has real 15-minute values for the Netherlands and its neighbours. Elsewhere the service chooses a model.
+async function askModel(at) {
+  const rain = { ...at, minutely_15: 'precipitation', forecast_minutely_15: 168 };
+  try {
+    const near = await ask({ ...rain, models: 'icon_d2' }).then(Calc.slots).catch((e) => { if (e.status !== 400) throw e; return []; });
+    if (near.length && near.every((p) => p.length)) return { model: near, coarse: false };
+    return { model: Calc.slots(await ask(rain)), coarse: true };
+  } catch (error) { return { model: null, coarse: false, error }; }
+}
 async function load() {
   if (!trip.from || example) return;
   const mine = ++request, points = Calc.route(trip.from, trip.to);
   const at = { latitude: points.map((p) => p.lat).join(), longitude: points.map((p) => p.lon).join(), timeformat: 'unixtime' };
-  const rain = { ...at, minutely_15: 'precipitation', forecast_minutely_15: 168 };
   busy = true; problem = null;
   render();
   try {
-    // ICON-D2 has real 15-minute values for the Netherlands and its neighbours. Elsewhere the service chooses a model.
-    const near = ask({ ...rain, models: 'icon_d2' }).then(Calc.slots).catch((e) => { if (e.status !== 400) throw e; return []; });
+    // The first two hours come from the rain radar, the rest from a weather model. One of the two is enough for an answer.
     const chance = ask({ latitude: points[0].lat, longitude: points[0].lon, timeformat: 'unixtime', hourly: 'precipitation_probability', forecast_hours: 43 }).then(Calc.chances).catch(() => []);
-    let places = await near;
-    const coarse = !places.length || places.some((p) => !p.length);
-    if (coarse) places = Calc.slots(await ask(rain));
-    const chances = await chance;
+    const [radars, { model, coarse, error }, chances] = await Promise.all([Promise.all(points.map(askRadar)), askModel(at), chance]);
     if (mine !== request) return; // the route changed in the meantime
-    data = { places, chances, coarse, at: Date.now() };
+    const radar = radars.every((r) => r.length);
+    if (!model && !radar) throw error;
+    data = { places: points.map((_, i) => Calc.merge(model?.[i] ?? [], radars[i])), chances, radar, model: !!model, coarse, at: Date.now() };
   } catch (e) {
     if (mine !== request) return;
     problem = e.status === 429 ? 'loadBusy' : 'loadFail';
@@ -70,7 +83,7 @@ function render() { // called at the start and after every change
   else if (problem) notes.push(t(problem), ...(data ? [t('stale', { time: clock(data.at) })] : []));
   if (data && !plan) notes.push(t('noCover'));
   if (plan && !plan.complete) notes.push(t('short', { time: clock(plan.options.at(-1).leave) }));
-  if (data && !example && !problem) notes.push(t('fetched', { time: clock(data.at) }), ...(data.coarse ? [t('coarse')] : []));
+  if (data && !example && !problem) notes.push(t('fetched', { time: clock(data.at) }), t(!data.radar ? 'srcModel' : data.model ? 'srcBoth' : 'srcRadar'), ...(data.coarse ? [t('coarse')] : []));
   $('status').textContent = notes.join(' ');
   if (plan) renderPlan();
 }
@@ -201,7 +214,7 @@ $('example').onclick = () => {
   const now = Date.now();
   request++; busy = false; problem = null; picked = null;
   example = true; trip = { ...Example.trip };
-  data = { places: Calc.slots(Example.rain(now)), chances: Calc.chances(Example.chance(now)), coarse: false, at: now };
+  data = { places: Calc.slots(Example.rain(now)).map((m) => Calc.merge(m, [])), radar: false, model: true, chances: Calc.chances(Example.chance(now)), coarse: false, at: now };
   render();
 };
 $('exampleStop').onclick = () => { example = false; data = null; trip = { ...empty, ...recall('trip', {}) }; render(); load(); };

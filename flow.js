@@ -14,6 +14,11 @@ const live = process.argv.includes('--live');
   let mode = 'ok';
   const json = (r, body, status = 200) => r.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*' } });
   await context.route(/^https:\/\/raw\.githubusercontent\.com\//, (r) => r.abort());
+  if (!live) await context.route(/buienradar\.nl/, (r) => { // rain for 30 minutes, then dry; the clock is that of the Netherlands
+    if (mode === 'abroad') return r.abort();
+    const start = Math.ceil(Date.now() / 3e5) * 3e5, clock = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
+    return r.fulfill({ body: Array.from({ length: 24 }, (_, i) => `${i < 6 ? '120' : '000'}|${clock(start + i * 3e5)}`).join('\r\n'), headers: { 'access-control-allow-origin': '*' } });
+  });
   if (!live) await context.route(/open-meteo\.com/, (r) => {
     const u = new URL(r.request().url()), q = u.searchParams;
     asked.push(u);
@@ -38,8 +43,8 @@ const live = process.argv.includes('--live');
   await ready();
   const text = (s) => page.locator(s).innerText();
   console.log([await text('#headline'), await text('#outcome'), await text('#detail'), await text('#status')].join('\n'));
-  assert.equal(await page.locator('.opt').count(), 49);
   if (!live) {
+    assert.equal(await page.locator('.opt').count(), 49);
     assert.match(await text('#headline'), /^Leave at/);
     assert.match(await text('#outcome'), /arrive dry/);
     assert.equal(await page.inputValue('#minutes'), '25');
@@ -58,12 +63,20 @@ const live = process.argv.includes('--live');
   if (!live) {
     mode = 'busy';
     await page.reload();
-    await page.waitForSelector('#retry:visible');
-    assert.match(await text('#status'), /too many requests/);
+    await ready(); // the radar alone is enough for 2 hours
+    assert.match(await text('#status'), /only see the rain radar/);
+    assert.match(await text('#headline'), /^Leave at/);
     mode = 'abroad';
-    await page.click('#retry');
+    await page.reload();
     await ready();
     assert.match(await text('#status'), /less precise/);
+    await context.route(/open-meteo|buienradar/, (r) => r.abort());
+    await page.reload();
+    await page.waitForSelector('#retry:visible');
+    assert.match(await text('#status'), /failed/);
+    await context.unroute(/open-meteo|buienradar/);
+    await page.click('#retry');
+    await ready();
     await page.click('#to');
     await page.fill('#query', 'Nergens');
     await page.waitForFunction(() => /Nothing found/.test(document.getElementById('findState').textContent));

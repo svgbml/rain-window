@@ -1,7 +1,8 @@
 'use strict';
 // The calculation, without anything from the screen, so that test.js can run it.
-// All times are in milliseconds since 1970. A "slot" is 15 minutes of rain at one place: { start, mm }.
-const MIN = 60000, SLOT = 15 * MIN;
+// All times are in milliseconds since 1970. A "slot" is a piece of time with the rain that falls in it at one place: { start, mm }.
+// Radar gives slots of 5 minutes, the weather model slots of 15; Calc.merge turns both into one list of 5 minutes.
+const MIN = 60000, SLOT = 5 * MIN, QUARTER = 15 * MIN;
 const Calc = {
   DRY: 0.05, // mm during the whole trip; less than this counts as dry
   SPEED: { bike: 16, walk: 5 }, // km/h, only used to suggest a duration
@@ -21,8 +22,27 @@ const Calc = {
     });
   },
   // Open-Meteo gives seconds, and each value is the sum of the time before it. Returns one list of slots per point.
-  slots: (answer) => [answer].flat().map((p) => p.minutely_15.time.map((s, i) => ({ start: s * 1000 - SLOT, mm: p.minutely_15.precipitation[i] })).filter((s) => s.mm !== null)),
+  slots: (answer) => [answer].flat().map((p) => p.minutely_15.time.map((s, i) => ({ start: s * 1000 - QUARTER, mm: p.minutely_15.precipitation[i] })).filter((s) => s.mm !== null)),
   chances: (answer) => [answer].flat()[0].hourly.time.map((s, i) => ({ start: s * 1000 - 60 * MIN, p: [answer].flat()[0].hourly.precipitation_probability[i] })).filter((c) => c.p !== null),
+  // Buienradar covers the Netherlands and the area around it.
+  inRadar: (p) => p.lat >= 50 && p.lat <= 54 && p.lon >= 1 && p.lon <= 9,
+  // Lines such as "087|14:10": 000 is dry, otherwise 10^((value - 109) / 32) mm per hour, for the 5 minutes from that time.
+  // The clock is that of the Netherlands. Only its minutes are used, so the time zone of the device does not matter.
+  radar(text, now) {
+    const lines = [...text.matchAll(/^(\d{1,3})\|\d{2}:(\d{2})\s*$/gm)];
+    if (!lines.length) return [];
+    const first = Math.round((now - lines[0][2] * MIN) / (60 * MIN)) * 60 * MIN + lines[0][2] * MIN;
+    return lines.map(([, v], i) => ({ start: first + i * SLOT, mm: Number(v) ? 10 ** ((v - 109) / 32) / 12 : 0 }));
+  },
+  // The radar where it is available, the model for the rest. Without a model, the first radar value also counts for the 10 minutes before it.
+  merge(model, radar) {
+    const all = new Map(model.flatMap((q) => [0, 1, 2].map((i) => [q.start + i * SLOT, q.mm / 3])));
+    if (!model.length && radar.length) for (const back of [2, 1]) all.set(radar[0].start - back * SLOT, radar[0].mm);
+    for (const s of radar) all.set(s.start, s.mm);
+    const list = [...all].sort((a, b) => a[0] - b[0]).map(([start, mm]) => ({ start, mm }));
+    const gap = list.findIndex((s, i) => i && s.start !== list[i - 1].start + SLOT);
+    return gap < 0 ? list : list.slice(0, gap);
+  },
   // Expected mm that falls on you when you leave at `leave`; null if the forecast does not cover the trip.
   tripRain(places, leave, minutes) {
     let mm = 0;
@@ -30,7 +50,7 @@ const Calc = {
       const place = places[Math.round((m + 0.5) / minutes * (places.length - 1))], at = leave + (m + 0.5) * MIN;
       const slot = place.length ? place[Math.floor((at - place[0].start) / SLOT)] : null;
       if (!slot || at < slot.start || at >= slot.start + SLOT) return null;
-      mm += slot.mm / 15;
+      mm += slot.mm / 5;
     }
     return mm;
   },
@@ -49,14 +69,15 @@ const Calc = {
       const mm = Calc.tripRain(places, leave, minutes);
       if (mm === null) break;
       const near = (d) => Calc.tripRain(places, leave + d, minutes) ?? mm;
-      options.push({ leave, mm, score: mm / 2 + near(-SLOT) / 4 + near(SLOT) / 4 });
+      options.push({ leave, mm, score: mm / 2 + near(-QUARTER) / 4 + near(QUARTER) / 4 });
     }
     if (!options.length) return null;
     const lowest = Math.min(...options.map((o) => o.score)), best = options.findIndex((o) => o.score <= lowest + Calc.DRY);
+    const complete = options.at(-1).leave + step > first + hours * 60 * MIN;
     let dryFrom = best, dryTo = best;
     const dry = (i) => options[i] && options[i].mm < Calc.DRY;
     if (dry(best)) { while (dry(dryFrom - 1)) dryFrom--; while (dry(dryTo + 1)) dryTo++; }
-    return { options, best, dry: dry(best), dryFrom, dryTo, allDry: options.every((_, i) => dry(i)), complete: options.at(-1).leave + step > first + hours * 60 * MIN };
+    return { options, best, dry: dry(best), dryFrom, dryTo, allDry: complete && options.every((_, i) => dry(i)), complete };
   },
   level: (mm) => (mm < Calc.DRY ? 'dry' : mm < 0.3 ? 'drops' : mm < 1 ? 'wet' : 'soaked'),
   // "17:30" becomes the next moment that the clock shows 17:30; empty means now, rounded up to 5 minutes.

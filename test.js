@@ -10,13 +10,31 @@ const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 // ---------- the rain window ----------
 
 const T0 = Date.UTC(2030, 0, 1, 12), Q = 15 * 60000;
-const place = (...mm) => mm.map((x, i) => ({ start: T0 + i * Q, mm: x }));
+const quarters = (...mm) => mm.map((x, i) => ({ start: T0 + i * Q, mm: x }));
+const place = (...mm) => Calc.merge(quarters(...mm), []);
 
 test('answers of the weather service: a value belongs to the 15 minutes before its time', () => {
   const s = T0 / 1000, one = { minutely_15: { time: [s + 900, s + 1800, s + 2700], precipitation: [0.3, 0, null] } };
-  assert.deepEqual(Calc.slots(one), [place(0.3, 0)]);
+  assert.deepEqual(Calc.slots(one), [quarters(0.3, 0)]);
   assert.equal(Calc.slots([one, one]).length, 2);
   assert.deepEqual(Calc.chances({ hourly: { time: [s + 3600], precipitation_probability: [40] } }), [{ start: T0, p: 40 }]);
+});
+
+test('radar: values, times in any time zone, and lines that are not data', () => {
+  const now = T0 + 5 * 60000, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9);
+  const r = Calc.radar('000|13:10\r\n077|13:15\r\n109|13:20\r\n', now); // the Dutch clock, while T0 is 12:00 UTC
+  assert.deepEqual(r.map((s) => (s.start - T0) / 60000), [10, 15, 20]);
+  near(r[0].mm, 0); near(r[1].mm, 0.1 / 12); near(r[2].mm, 1 / 12);
+  assert.equal(Calc.radar('000|00:00\n000|00:05', T0 - 2 * 60000)[0].start, T0); // just before the hour
+  assert.equal(Calc.radar('055|12:55\n', T0 + 60000)[0].start, T0 - 5 * 60000); // just after the hour
+  assert.deepEqual(Calc.radar('<html>error</html>', now), []);
+});
+
+test('radar goes before the model, and each works without the other', () => {
+  const radar = [5, 10].map((m) => ({ start: T0 + m * 60000, mm: 0.5 }));
+  assert.deepEqual(Calc.merge(quarters(0.3, 0), radar).map((s) => Math.round(s.mm * 10) / 10), [0.1, 0.5, 0.5, 0, 0, 0]);
+  assert.equal(Calc.merge([], radar)[0].start, T0 - 5 * 60000);
+  assert.deepEqual(Calc.merge([], []), []);
 });
 
 test('rain during a trip: parts of a quarter, and nothing outside the forecast', () => {
@@ -49,7 +67,7 @@ test('the plan: always dry, always rain, and a forecast that ends', () => {
   const wet = Calc.plan([place(2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2)], T0, 2, 15);
   assert.ok(!wet.dry && wet.options[wet.best].mm <= 1.01);
   const short = Calc.plan([place(0, 0, 0)], T0, 2, 15);
-  assert.ok(!short.complete && short.options.length === 7);
+  assert.ok(!short.complete && !short.allDry && short.options.length === 7);
   assert.equal(Calc.plan([place(0)], T0, 2, 60), null);
 });
 
@@ -77,7 +95,7 @@ test('chance of rain: the highest of the hours that the trip touches', () => {
 });
 
 test('the example has a dry gap later on', () => {
-  const now = Date.now(), plan = Calc.plan(Calc.slots(Example.rain(now)), Calc.firstLeave('', now), Example.trip.hours, Example.trip.minutes);
+  const now = Date.now(), plan = Calc.plan(Calc.slots(Example.rain(now)).map((m) => Calc.merge(m, [])), Calc.firstLeave('', now), Example.trip.hours, Example.trip.minutes);
   assert.ok(plan.dry && plan.best > 0 && plan.complete);
 });
 
