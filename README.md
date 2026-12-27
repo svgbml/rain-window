@@ -4,6 +4,10 @@ Zoekt het droogste moment om te vertrekken in de komende uren. Je kiest waar je 
 
 *English: finds the driest time to leave in the next hours, by bike or on foot. Use the English button at the top right.*
 
+<!-- screenshots:start -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Regenvenster" width="1200"></picture>
+<!-- screenshots:end -->
+
 ## Gebruiken
 
 1. Download `Rain-Window.html` bij [Releases](../../releases/latest).
