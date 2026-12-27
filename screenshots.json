@@ -1,0 +1,8 @@
+{
+  "build": "node build.js",
+  "page": "dist/Rain-Window.html",
+  "dark": true,
+  "shots": [
+    { "name": "overview", "alt": "Het voorbeeld in Regenvenster", "steps": [{ "click": "#example" }] }
+  ]
+}

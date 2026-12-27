@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Regenvenster</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="cloud">
+  <div class="wrap">
+    <div class="top">
+      <h1 data-t="app"></h1>
+      <div class="row">
+        <button type="button" id="clear" data-t="clear"></button>
+        <button type="button" id="help" data-t="help"></button>
+        <button type="button" id="lang"></button>
+      </div>
+    </div>
+    <p id="ask">
+      <select id="mode"></select>
+      <span data-t="fromWord"></span> <button type="button" id="from" class="slot"></button>
+      <span data-t="toWord"></span> <button type="button" id="to" class="slot"></button>
+      <button type="button" id="swap" class="slot">⇄</button><span>.</span>
+      <span class="part"><span data-t="takes"></span> <input type="number" id="minutes" class="slot" min="5" max="360" step="5"> <span data-t="minutes"></span></span>
+      <span class="part"><span data-t="leave"></span> <select id="early"></select> <input type="time" id="clock" class="slot"></span>
+      <span class="part"><span data-t="within"></span> <select id="hours"></select>.</span>
+    </p>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <section id="result" hidden>
+      <div id="chart" role="slider" tabindex="0" aria-orientation="horizontal"><div id="grid"></div><div id="bars"></div></div>
+      <div id="axis" aria-hidden="true"></div>
+      <div id="answer">
+        <h2 id="headline"></h2>
+        <p id="outcome"></p>
+        <p id="detail"></p>
+        <button type="button" id="back" data-t="back"></button>
+      </div>
+      <details><summary data-t="all"></summary><div class="scroll"><table>
+        <thead><tr><th data-t="leaveCol"></th><th class="n" data-t="mmCol"></th><th data-t="levelCol"></th></tr></thead><tbody id="rows"></tbody>
+      </table></div></details>
+    </section>
+    <section id="start">
+      <h2 data-t="startTitle"></h2>
+      <p data-t="startText"></p>
+      <button type="button" id="example" data-t="example"></button>
+    </section>
+    <div id="note"><p id="status" role="status"></p><button type="button" id="retry" data-t="retry" hidden></button><button type="button" id="exampleStop" data-t="exampleStop" hidden></button></div>
+    <div id="update" role="status" hidden>
+      <p id="updateText"></p>
+      <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+      <button type="button" id="updateLater" data-t="updateLater"></button>
+    </div>
+    <footer><a href="https://open-meteo.com/" target="_blank" rel="noreferrer" data-t="credit"></a> <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" data-t="geo"></a></footer>
+  </div>
+</main>
+<input type="file" id="files" hidden><div id="hint" hidden></div>
+<dialog id="places" aria-labelledby="placesTitle">
+  <h2 id="placesTitle"></h2>
+  <form id="find"><input type="search" id="query" autocomplete="off" data-1p-ignore></form>
+  <p id="findState" role="status"></p>
+  <ul id="found"></ul>
+  <div class="row"><button type="button" id="here" data-t="here"></button><button type="button" id="stay" data-t="stay"></button></div>
+  <h3 id="recentTitle" data-t="recent"></h3>
+  <ul id="recent"></ul>
+  <form method="dialog"><button data-t="cancel"></button></form>
+</dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <label class="pick"><span data-t="theme"></span><select id="theme"></select></label>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="calc.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
