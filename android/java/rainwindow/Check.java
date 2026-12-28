@@ -24,14 +24,22 @@ final class Check {
     private PowerManager.WakeLock awake;
     private WebView web;
     private boolean ended;
+    private volatile boolean shown; // the page gave the widget new content
 
     private Check(Context c, BroadcastReceiver.PendingResult result) { this.c = c; this.result = result; }
 
     /** Call on the main thread. */
     static void begin(Context c, BroadcastReceiver.PendingResult result) {
-        if (running) { result.finish(); return; }
+        if (running) { Notices.schedule(c, System.currentTimeMillis() + 60000); result.finish(); return; } // the widget is being refreshed
         running = true;
         Notices.schedule(c, System.currentTimeMillis() + RETRY); // in case this check gets stuck; the page sets the real time
+        new Check(c, result).start();
+    }
+
+    /** The same check, started for the widget. The alarm for the fixed trips stays as it is until the page sets it. */
+    static void widget(Context c, BroadcastReceiver.PendingResult result) {
+        if (running) { result.finish(); return; }
+        running = true;
         new Check(c, result).start();
     }
 
@@ -58,6 +66,7 @@ final class Check {
         main.removeCallbacksAndMessages(null);
         if (web != null) web.destroy();
         if (awake.isHeld()) awake.release();
+        if (!shown && Widget.present(c)) Widget.fail(c);
         result.finish();
     }
 
@@ -67,6 +76,8 @@ final class Check {
         @JavascriptInterface public boolean canNotify() { return Notices.allowed(c); }
         @JavascriptInterface public void show(String id, String title, String text) { Notices.show(c, id, title, text); }
         @JavascriptInterface public void schedule(String when) { Notices.schedule(c, Long.parseLong(when)); }
+        @JavascriptInterface public boolean hasWidget() { return Widget.present(c); }
+        @JavascriptInterface public void widget(String json, String when) { shown = true; Widget.show(c, json, Long.parseLong(when)); }
         @JavascriptInterface public void done() { main.post(new Runnable() { @Override public void run() { end(); } }); }
         @JavascriptInterface public void colors(String top, String bottom, boolean dark) { /* no screen */ }
     }

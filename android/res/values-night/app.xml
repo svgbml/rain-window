@@ -2,6 +2,7 @@
 <resources>
   <color name="cloud">#26343E</color>
   <color name="page">#10181E</color>
+  <color name="dim">#A7B8C2</color>
   <style name="App" parent="@android:style/Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/page</item>
     <item name="android:statusBarColor">@color/cloud</item>

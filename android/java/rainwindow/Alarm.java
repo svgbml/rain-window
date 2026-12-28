@@ -9,6 +9,9 @@ public class Alarm extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         if (Notices.CHECK.equals(i.getAction())) Check.begin(c.getApplicationContext(), goAsync());
-        else if (Notices.next(c) > 0) Notices.schedule(c, System.currentTimeMillis() + 30000);
+        else {
+            if (Notices.next(c) > 0) Notices.schedule(c, System.currentTimeMillis() + 30000);
+            Widget.restore(c);
+        }
     }
 }

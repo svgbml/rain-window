@@ -102,6 +102,31 @@ const Calc = {
     }
     return { due, next: later.length ? Math.min(...later) : 0 };
   },
+  // What the widget shows during the next 24 hours: [{ from, trip, begin, plan }]. Each frame counts until the next one starts.
+  // `trips` holds fixed trips, or one trip without days: that one always starts now or at `early`. trip.at is its forecast, if known.
+  // A new frame starts when the advice changes, or when the first departure has moved by 15 minutes.
+  frames(trips, now) {
+    const frames = [], state = (at) => {
+      const list = trips.map((trip) => (trip.days ? { trip, ...Calc.nextTime(trip, at) } : { trip, begin: Calc.firstLeave(trip.early, at) })).filter((x) => x.begin);
+      if (!list.length) return null;
+      const { trip, begin, first = begin, end } = list.reduce((a, b) => (b.begin < a.begin ? b : a));
+      return { from: at, trip, begin, first, plan: trip.at ? Calc.plan(trip.at.places, first, trip.days ? Math.max(0, (end - first) / 60 / MIN) : trip.hours, trip.minutes) : null };
+    };
+    const advice = ({ trip, begin, plan }) => [trip.id, trip.days && begin, plan && [plan.allDry, plan.options[plan.best].leave, Calc.level(plan.options[plan.best].mm)]].join();
+    // A departure stays possible for one minute after its time.
+    for (let at = now; at < now + 24 * 60 * MIN; at = Math.floor(at / SLOT) * SLOT + SLOT + MIN) {
+      const next = state(at), last = frames.at(-1);
+      if (next && (!last || advice(next) !== advice(last) || next.first - last.first >= QUARTER)) frames.push(next);
+    }
+    return frames;
+  },
+  // When the widget needs a new forecast. Rain changes quickly, so every half hour from 3 hours before a fixed trip and for a trip from now on;
+  // otherwise every 3 hours. The forecast reaches about 42 hours ahead, so for a trip after that there is nothing to fetch yet.
+  refreshAt({ trip, begin }, now) {
+    const HOUR = 60 * MIN;
+    if (!trip.days || begin - now <= 3 * HOUR) return now + 30 * MIN;
+    return Math.max(now + 30 * MIN, Math.min(now + 3 * HOUR, begin - 3 * HOUR), begin - 40 * HOUR);
+  },
   level: (mm) => (mm < Calc.DRY ? 'dry' : mm < 0.3 ? 'drops' : mm < 1 ? 'wet' : 'soaked'),
   // "17:30" becomes the next moment that the clock shows 17:30; empty means now, rounded up to 5 minutes.
   firstLeave(clock, now) {

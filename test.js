@@ -120,6 +120,30 @@ test('the example has a dry gap later on', () => {
   assert.ok(plan.dry && plan.best > 0 && plan.complete);
 });
 
+const MIN = 60000, SLOT = 5 * MIN;
+test('the widget moves along with the clock', () => {
+  const now = new Date(2030, 0, 7, 7, 0).getTime(), at = (h, m, d = 7) => new Date(2030, 0, d, h, m).getTime();
+  // Monday, rain until 8:00, then dry
+  const places = [Array.from({ length: 40 * 12 }, (_, i) => ({ start: now + i * SLOT, mm: now + i * SLOT < at(8, 0) ? 0.3 : 0 }))];
+  const trip = { id: 'a', days: [1, 2], start: '07:45', end: '08:30', minutes: 20, at: { places } }, back = { ...trip, id: 'b', start: '17:00', end: '18:00', at: undefined };
+  const show = (list, from) => Calc.frames(list, from).map((f) => [f.trip.id, f.from, f.plan?.options[f.plan.best].leave]);
+  const frames = show([back, trip], now);
+  assert.deepEqual(frames[0], ['a', now, at(8, 15)]);
+  assert.ok(frames.some(([id, from]) => id === 'b' && from >= at(8, 30) && from <= at(8, 31))); // the next trip takes over
+  assert.deepEqual(frames.at(-1).slice(0, 1), ['a']); // Tuesday morning
+  for (const [id, from, leave] of frames) if (id === 'a') assert.ok(leave >= from - MIN);
+  // a trip from now on: the best time never lies in the past
+  const free = show([{ minutes: 20, hours: 2, early: '', at: { places } }], now);
+  assert.ok(free.length > 20 && free.every(([, from, leave]) => leave === undefined || leave >= from - MIN));
+  assert.deepEqual(Calc.frames([], now), []);
+});
+
+test('the widget only asks for a new forecast when that is useful', () => {
+  const now = Date.now(), H = 60 * MIN, wait = (hours) => (Calc.refreshAt({ trip: { days: [1] }, begin: now + hours * H }, now) - now) / H;
+  assert.deepEqual([-0.2, 2, 3.2, 5, 20, 60].map(wait), [0.5, 0.5, 0.5, 2, 3, 20]);
+  assert.equal(Calc.refreshAt({ trip: {}, begin: now + 9 * H }, now) - now, 0.5 * H);
+});
+
 test('the Android app belongs to this version', () => {
   const info = JSON.parse(read('android/release/android.json')), apk = fs.readFileSync(`${__dirname}/android/release/Rain-Window.apk`);
   assert.equal(info.version, TOOL.version);
@@ -146,13 +170,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('fixed.js') + read('android.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('fixed.js') + read('android.js') + read('widget.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('fixed.js') + read('android.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('fixed.js') + read('android.js') + read('widget.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('the build is one file that loads nothing from elsewhere', () => {

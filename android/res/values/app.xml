@@ -4,6 +4,21 @@
   <string name="channel">Fixed times</string>
   <color name="cloud">#33444F</color>
   <color name="page">#E6EDF1</color>
+  <string name="widget">The best time to leave for your next trip</string>
+  <string name="widget_start">Getting the forecast</string>
+  <color name="cloud_ink">#F3F7F9</color>
+  <color name="cloud_dim">#C4D2DB</color>
+  <color name="dim">#485A66</color>
+  <color name="rain">#3F8ED0</color>
+  <color name="coat">#FFCC1D</color>
+  <style name="WidgetText">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:ellipsize">end</item>
+    <item name="android:textSize">13sp</item>
+    <item name="android:textColor">@color/cloud_ink</item>
+  </style>
   <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/page</item>
     <item name="android:statusBarColor">@color/cloud</item>

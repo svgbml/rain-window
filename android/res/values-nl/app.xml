@@ -2,4 +2,6 @@
 <resources>
   <string name="app">Regenvenster</string>
   <string name="channel">Vaste tijden</string>
+  <string name="widget">De beste vertrektijd voor je volgende rit</string>
+  <string name="widget_start">Verwachting ophalen</string>
 </resources>

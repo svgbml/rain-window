@@ -151,6 +151,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String opened() { return takeOpened(); }
         @JavascriptInterface public boolean canNotify() { return Notices.allowed(MainActivity.this); }
         @JavascriptInterface public void schedule(String when) { Notices.schedule(MainActivity.this, Long.parseLong(when)); }
+        @JavascriptInterface public boolean hasWidget() { return Widget.present(MainActivity.this); }
+        @JavascriptInterface public boolean canAddWidget() { return Widget.canAdd(MainActivity.this); }
+        @JavascriptInterface public void addWidget() { Widget.add(MainActivity.this); }
+        @JavascriptInterface public void widget(String json, String when) { Widget.show(MainActivity.this, json, Long.parseLong(when)); }
         /** Asks Android for permission; if that was refused before, opens the settings of this app. */
         @JavascriptInterface
         public void askNotify() {
