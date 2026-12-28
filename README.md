@@ -8,7 +8,15 @@ Zoekt het droogste moment om te vertrekken in de komende uren. Je kiest waar je 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Regenvenster" width="1200"></picture>
 <!-- screenshots:end -->
 
-## Gebruiken
+## Op je telefoon
+
+1. Download [Rain-Window.apk](https://github.com/svgbml/rain-window/releases/latest/download/Rain-Window.apk) op een telefoon met Android 8 of nieuwer en open het bestand.
+2. Vraagt Android erom, sta dan toe dat je browser apps installeert.
+3. Kies een route en tik op *Bewaar als vaste tijd* om je dagen, tijden en meldingen in te stellen.
+
+Nieuwe versies biedt de app zelf aan.
+
+## Op de computer
 
 1. Download `Rain-Window.html` bij [Releases](../../releases/latest).
 2. Dubbelklik op het bestand. Het opent in je browser.
@@ -22,12 +30,16 @@ Installeren of een account is niet nodig. Op het startscherm staat een verzonnen
 - Meerekenen dat je onderweg van plaats verandert: elke 2 km is een punt op de route
 - Laten zien tussen welke tijden je droog blijft, en wat een andere vertrektijd kost
 - De route omdraaien voor de terugweg
+- Vaste tijden bewaren, zoals elke schooldag tussen 07:45 en 08:30, met het advies voor de volgende keer
+- In de app: vooraf een melding met de beste vertrektijd, altijd of alleen als er regen verwacht wordt
 
 ## Internet en updates
 
 De verwachting en de plaatsnamen komen van `gpsgadget.buienradar.nl`, `api.open-meteo.com` en `geocoding-api.open-meteo.com`. Die krijgen je zoekwoord en de punten op je route, afgerond op ongeveer 1 kilometer. Gekozen plaatsen worden alleen in je browser bewaard.
 
 Het programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is; uitzetten kan bij *Uitleg*. Met *Bijwerken* vervangt het zichzelf in Chrome en Edge. In andere browsers download je zo het nieuwe bestand.
+
+De Android-app doet hetzelfde en gebruikt daarnaast deze rechten: je locatie bij benadering (alleen na *Gebruik mijn locatie*), meldingen, een wekker voor de vaste tijden en het installeren van eigen updates. Er is geen server: je telefoon haalt de verwachting zelf op.
 
 ## Hoe het rekent
 
@@ -41,7 +53,7 @@ De eerste twee uur komen van de regenradar van Buienradar, per 5 minuten. Daarna
 - De voorgestelde duur gaat uit van 16 km/u op de fiets en 5 km/u lopend.
 - De grenzen voor droog (onder 0,05 mm), nat (vanaf 0,3 mm) en doornat (vanaf 1 mm) zijn zelf gekozen.
 - Buiten het gebied van ICON-D2 kiest de weerdienst een ander model. Dat heeft vaak alleen waarden per uur; het programma meldt dat.
-- Getest in Chromium, met de echte regenradar, het echte weermodel en het echte zoeken naar plaatsen. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
+- Getest in Chromium, met de echte regenradar, het echte weermodel en het echte zoeken naar plaatsen. De app is nagebouwd getest: de pagina in Chromium en de Android-kant met Robolectric. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
 
 ## Bronnen
 
@@ -55,9 +67,12 @@ Het is een webpagina in JavaScript, omdat die op elke computer opent zonder inst
 
 ```
 node --test       # tests
+node flow-app.js  # hetzelfde voor de pagina zoals die in de Android-app draait
 node build.js     # maakt dist/Rain-Window.html
 node flow.js      # speelt het hele gebruik na met een verzonnen weerdienst; --live gebruikt de echte
 node look.js      # opent het programma in een browser en maakt schermafbeeldingen (heeft Playwright nodig)
 ```
 
-Nieuwe versie uitbrengen: verhoog `version` in `tool.js` en start bij *Actions* de workflow *Release*. Die maakt de release en zet het programma op de branch `program`, waar de updater kijkt. De updater werkt alleen als de repository openbaar is.
+De Android-app staat in `android/`: een klein omhulsel in Java om dezelfde pagina, met `fixed.js` en `android.js` voor vaste tijden en meldingen. `android/build.sh` bouwt en ondertekent hem; de sleutel hoort niet in de repository.
+
+Nieuwe versie uitbrengen: verhoog `version` in `tool.js`, draai `android/build.sh`, commit `android/release` en start bij *Actions* de workflow *Release*. Die maakt de release en zet het programma op de branch `program`, waar de updater kijkt. De updater werkt alleen als de repository openbaar is.

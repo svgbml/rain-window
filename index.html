@@ -39,7 +39,7 @@
         <h2 id="headline"></h2>
         <p id="outcome"></p>
         <p id="detail"></p>
-        <button type="button" id="back" data-t="back"></button>
+        <div class="row"><button type="button" id="back" data-t="back"></button><button type="button" id="keep" data-t="keep"></button></div>
       </div>
       <details><summary data-t="all"></summary><div class="scroll"><table>
         <thead><tr><th data-t="leaveCol"></th><th class="n" data-t="mmCol"></th><th data-t="levelCol"></th></tr></thead><tbody id="rows"></tbody>
@@ -51,6 +51,13 @@
       <button type="button" id="example" data-t="example"></button>
     </section>
     <div id="note"><p id="status" role="status"></p><button type="button" id="retry" data-t="retry" hidden></button><button type="button" id="exampleStop" data-t="exampleStop" hidden></button></div>
+    <section id="fixed" hidden>
+      <h3 data-t="fixedTitle"></h3>
+      <ul id="fixedList"></ul>
+      <label class="pick" id="leadRow"><span data-t="lead"></span><select id="lead"></select></label>
+      <p id="notifyState"></p>
+      <button type="button" id="notifyAllow" data-t="notifyAllow" hidden></button>
+    </section>
     <div id="update" role="status" hidden>
       <p id="updateText"></p>
       <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
@@ -60,6 +67,20 @@
   </div>
 </main>
 <input type="file" id="files" hidden><div id="hint" hidden></div>
+<dialog id="plan" aria-labelledby="planTitle">
+  <h2 id="planTitle" data-t="planTitle"></h2>
+  <p id="planRoute"></p>
+  <form id="planForm">
+    <fieldset><legend data-t="planDays"></legend><div class="row" id="planDays"></div></fieldset>
+    <div class="row">
+      <label class="pick"><span data-t="planStart"></span><input type="time" id="planStart" required></label>
+      <label class="pick"><span data-t="planEnd"></span><input type="time" id="planEnd" required></label>
+    </div>
+    <label class="pick" id="planNotifyRow"><span data-t="planNotify"></span><select id="planNotify"></select></label>
+    <p id="planError" role="alert"></p>
+    <div class="row"><button class="act" data-t="planSave"></button><button type="button" id="planDelete" data-t="planDelete"></button><button type="button" id="planCancel" data-t="cancel"></button></div>
+  </form>
+</dialog>
 <dialog id="places" aria-labelledby="placesTitle">
   <h2 id="placesTitle"></h2>
   <form id="find"><input type="search" id="query" autocomplete="off" data-1p-ignore></form>
@@ -89,6 +110,8 @@
 <script src="calc.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>
+<script src="fixed.js"></script>
+<script src="android.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 'use strict';
 // The screen. kit.js supplies $, el, t, num, recall, remember and start. Its Clear button (here "Refresh") loads the page again.
 const HOURS = [2, 3, 4, 6, 12], REFRESH = 10 * MIN, API = 'https://api.open-meteo.com/v1/forecast', RADAR = 'https://gpsgadget.buienradar.nl/data/raintext', GEO = 'https://geocoding-api.open-meteo.com/v1/search';
-const empty = { from: null, to: null, mode: 'bike', minutes: 30, early: '', hours: 4 };
+const background = location.search === '?background'; // the Android app checks the fixed trips without a screen
+const empty = { from: null, to: null, mode: 'bike', minutes: 30, early: '', first: null, hours: 4 };
 let trip = { ...empty, ...recall('trip', {}) };
 let data = null;     // { places, chances, radar, model, coarse, at } of the current route
 let example = false, busy = false, problem = null, picked = null, plan = null, target = 'from', request = 0;
@@ -33,20 +34,29 @@ async function askModel(at) {
     return { model: Calc.slots(await ask(rain)), coarse: true };
   } catch (error) { return { model: null, coarse: false, error }; }
 }
-async function load() {
-  if (!trip.from || example) return;
-  const mine = ++request, points = Calc.route(trip.from, trip.to);
+const forecasts = new Map(); // answers of the last minutes, per route
+async function forecast(from, to, fresh) {
+  const points = Calc.route(from, to), key = JSON.stringify(points), known = forecasts.get(key);
+  if (!fresh && known && Date.now() - known.at < REFRESH) return known;
   const at = { latitude: points.map((p) => p.lat).join(), longitude: points.map((p) => p.lon).join(), timeformat: 'unixtime' };
+  // The first two hours come from the rain radar, the rest from a weather model. One of the two is enough for an answer.
+  const chance = ask({ latitude: points[0].lat, longitude: points[0].lon, timeformat: 'unixtime', hourly: 'precipitation_probability', forecast_hours: 43 }).then(Calc.chances).catch(() => []);
+  const [radars, { model, coarse, error }, chances] = await Promise.all([Promise.all(points.map(askRadar)), askModel(at), chance]);
+  const radar = radars.every((r) => r.length);
+  if (!model && !radar) throw error;
+  const answer = { places: points.map((_, i) => Calc.merge(model?.[i] ?? [], radars[i])), chances, radar, model: !!model, coarse, at: Date.now() };
+  forecasts.set(key, answer);
+  return answer;
+}
+async function load(fresh) {
+  if (!trip.from || example) return;
+  const mine = ++request;
   busy = true; problem = null;
   render();
   try {
-    // The first two hours come from the rain radar, the rest from a weather model. One of the two is enough for an answer.
-    const chance = ask({ latitude: points[0].lat, longitude: points[0].lon, timeformat: 'unixtime', hourly: 'precipitation_probability', forecast_hours: 43 }).then(Calc.chances).catch(() => []);
-    const [radars, { model, coarse, error }, chances] = await Promise.all([Promise.all(points.map(askRadar)), askModel(at), chance]);
+    const answer = await forecast(trip.from, trip.to, fresh === true);
     if (mine !== request) return; // the route changed in the meantime
-    const radar = radars.every((r) => r.length);
-    if (!model && !radar) throw error;
-    data = { places: points.map((_, i) => Calc.merge(model?.[i] ?? [], radars[i])), chances, radar, model: !!model, coarse, at: Date.now() };
+    data = answer;
   } catch (e) {
     if (mine !== request) return;
     problem = e.status === 429 ? 'loadBusy' : 'loadFail';
@@ -56,11 +66,20 @@ async function load() {
 }
 
 // ---------- the answer ----------
+// The day of a fixed trip can be later than the next time the clock shows it. If the period has already begun, only the rest counts.
+function period() {
+  const now = Date.now(), end = trip.first + trip.hours * 60 * MIN;
+  if (!trip.first || end <= now) return { first: Calc.firstLeave(trip.early, now), hours: trip.hours };
+  const first = Math.max(trip.first, Calc.firstLeave('', now));
+  return { first, hours: Math.max(0, (end - first) / 60 / MIN) };
+}
+const today = (ms) => new Date(ms).toDateString() === new Date().toDateString();
+const weekday = (ms, weekday = 'long') => new Date(ms).toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB', { weekday });
 function render() { // called at the start and after every change
-  const { from, to, mode, minutes, early, hours } = trip, first = Calc.firstLeave(early, Date.now());
+  const { from, to, mode, minutes, early, hours } = trip, now = period(), { first } = now;
   $('mode').replaceChildren(...['bike', 'walk'].map((m) => el('option', { value: m, selected: m === mode }, t('mode_' + m))));
-  $('hours').replaceChildren(...HOURS.map((n) => el('option', { value: n, selected: n === hours }, t('hours', { n }))));
-  $('early').replaceChildren(el('option', { value: 'now', selected: !early }, t('early_now')), el('option', { value: 'at', selected: !!early }, t('early_at')));
+  $('hours').replaceChildren(...[...new Set([...HOURS, hours])].sort((a, b) => a - b).map((n) => el('option', { value: n, selected: n === hours }, HOURS.includes(n) ? t('hours', { n }) : t('span', { n: num(n * 60) }))));
+  $('early').replaceChildren(el('option', { value: 'now', selected: !early }, t('early_now')), el('option', { value: 'at', selected: !!early }, early && !today(first) ? `${weekday(first)} ${t('early_at')}` : t('early_at')));
   $('from').textContent = from?.name ?? t('pickFrom');
   $('to').textContent = to?.name ?? t('noTo');
   $('swap').hidden = !from || !to;
@@ -71,7 +90,7 @@ function render() { // called at the start and after every change
   $('swap').title = t('swap');
   $('query').placeholder = t('search');
 
-  plan = data && Calc.plan(data.places, first, hours, minutes);
+  plan = data && Calc.plan(data.places, first, now.hours, minutes);
   document.body.classList.toggle('busy', busy && !!plan);
   $('start').hidden = !!from;
   $('result').hidden = !plan;
@@ -85,7 +104,10 @@ function render() { // called at the start and after every change
   if (plan && !plan.complete) notes.push(t('short', { time: clock(plan.options.at(-1).leave) }));
   if (data && !example && !problem) notes.push(t('fetched', { time: clock(data.at) }), t(!data.radar ? 'srcModel' : data.model ? 'srcBoth' : 'srcRadar'), ...(data.coarse ? [t('coarse')] : []));
   $('status').textContent = notes.join(' ');
+  renderApp();
+  $('keep').hidden = !plan || example;
   if (plan) renderPlan();
+  renderFixed();
 }
 function renderPlan() {
   const { options } = plan, top = Math.max(0.5, ...options.map((o) => o.mm)) * 1.08;
@@ -101,7 +123,7 @@ function renderPlan() {
     return el('div', { className: i === plan.best ? 'opt best' : 'opt', title: t('option', { time: clock(o.leave), mm: mm(o.mm) }) }, bar);
   }));
   // Whole hours on the axis, or half hours when the period is short.
-  const every = (trip.hours <= 3 ? 30 : trip.hours <= 6 ? 60 : 120) * MIN, span = options.length, shift = new Date(options[0].leave).getTimezoneOffset() * MIN;
+  const every = (trip.hours <= 1.5 ? 15 : trip.hours <= 3 ? 30 : trip.hours <= 6 ? 60 : 120) * MIN, span = options.length, shift = new Date(options[0].leave).getTimezoneOffset() * MIN;
   $('axis').replaceChildren(...options.flatMap((o, i) => {
     if (i && ((o.leave - shift) % every || i < span * 0.13 || i > span * 0.95)) return [];
     const label = el('span', {}, clock(o.leave));
@@ -141,6 +163,7 @@ function change(part, reload) {
   const route = 'from' in part || 'to' in part;
   trip = { ...trip, ...part };
   if ((route || 'mode' in part) && trip.from && trip.to) trip.minutes = Calc.suggestMinutes(trip.from, trip.to, trip.mode);
+  if ('early' in part && !('first' in part)) trip.first = null;
   picked = null;
   save();
   if (reload && !example) { data = null; load(); } else render();
@@ -218,9 +241,8 @@ $('example').onclick = () => {
   render();
 };
 $('exampleStop').onclick = () => { example = false; data = null; trip = { ...empty, ...recall('trip', {}) }; render(); load(); };
-$('retry').onclick = load;
-const tick = () => { if (document.hidden) return; if (data && !example && !busy && Date.now() - data.at > REFRESH) load(); else if (!$('places').open) render(); };
+$('retry').onclick = () => load(true);
+const tick = () => { if (document.hidden) return; if (data && !example && !busy && Date.now() - data.at > REFRESH) load(true); else if (!$('places').open) render(); };
 setInterval(tick, MIN);
 document.addEventListener('visibilitychange', tick);
-start();
-load();
+if (background) { start(); checkAlerts(); } else { start(); load(); loadFixed(); startApp(); }

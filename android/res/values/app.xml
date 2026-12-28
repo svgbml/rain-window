@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app">Rain window</string>
+  <string name="channel">Fixed times</string>
+  <color name="cloud">#33444F</color>
+  <color name="page">#E6EDF1</color>
+  <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/page</item>
+    <item name="android:statusBarColor">@color/cloud</item>
+    <item name="android:navigationBarColor">@color/page</item>
+  </style>
+</resources>

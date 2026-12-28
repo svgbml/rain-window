@@ -87,6 +87,27 @@ test('earliest departure: rounded up to 5 minutes, or the next time the clock sh
   assert.equal(Calc.firstLeave('08:00', now), new Date(2030, 0, 2, 8, 0).getTime());
 });
 
+test('fixed trips: the next period, a period that is running, and one past midnight', () => {
+  const at = (d, h, m = 0) => new Date(2030, 0, d, h, m).getTime(), school = { days: [1, 3], start: '07:45', end: '08:30' }; // 7 January 2030 is a Monday
+  assert.deepEqual(Calc.nextTime(school, at(5, 12)), { begin: at(7, 7, 45), end: at(7, 8, 30), first: at(7, 7, 45) });
+  assert.equal(Calc.nextTime(school, at(7, 8, 2)).first, at(7, 8, 5));
+  assert.equal(Calc.nextTime(school, at(7, 8, 30)).begin, at(9, 7, 45));
+  assert.equal(Calc.nextTime({ days: [1], start: '23:30', end: '00:30' }, at(8, 0, 10)).begin, at(7, 23, 30));
+  assert.equal(Calc.nextTime({ ...school, days: [] }, at(5, 12)), null);
+  // The clock goes forward on 31 March 2030; the time on the clock stays the same.
+  assert.equal(new Date(Calc.nextTime({ days: [1], start: '07:45', end: '08:30' }, new Date(2030, 2, 30, 12).getTime()).begin).getHours(), 7);
+});
+
+test('notifications: once per period, and the alarm for the next one', () => {
+  const at = (d, h, m = 0) => new Date(2030, 0, d, h, m).getTime();
+  const list = [{ id: 'a', days: [1, 3], start: '07:45', end: '08:30', notify: 'rain' }, { id: 'b', days: [1], start: '17:00', end: '18:00', notify: 'off' }];
+  assert.deepEqual(Calc.alerts(list, {}, 30, at(7, 7)), { due: [], next: at(7, 7, 15) });
+  const now = Calc.alerts(list, {}, 30, at(7, 7, 15));
+  assert.deepEqual([now.due.length, now.due[0].begin, now.next], [1, at(7, 7, 45), 0]);
+  assert.deepEqual(Calc.alerts(list, { a: at(7, 7, 45) }, 30, at(7, 7, 16)), { due: [], next: at(9, 7, 15) });
+  assert.equal(Calc.alerts([list[1]], {}, 30, at(7, 7)).next, 0);
+});
+
 test('chance of rain: the highest of the hours that the trip touches', () => {
   const c = [10, 60, 30].map((p, i) => ({ start: T0 + i * 36e5, p }));
   assert.equal(Calc.tripChance(c, T0 + 50 * 60000, 20), 60);
@@ -97,6 +118,13 @@ test('chance of rain: the highest of the hours that the trip touches', () => {
 test('the example has a dry gap later on', () => {
   const now = Date.now(), plan = Calc.plan(Calc.slots(Example.rain(now)).map((m) => Calc.merge(m, [])), Calc.firstLeave('', now), Example.trip.hours, Example.trip.minutes);
   assert.ok(plan.dry && plan.best > 0 && plan.complete);
+});
+
+test('the Android app belongs to this version', () => {
+  const info = JSON.parse(read('android/release/android.json')), apk = fs.readFileSync(`${__dirname}/android/release/Rain-Window.apk`);
+  assert.equal(info.version, TOOL.version);
+  assert.equal(info.code, TOOL.version.split('.').reduce((n, x) => n * 100 + Number(x), 0));
+  assert.equal(info.sha256, require('node:crypto').createHash('sha256').update(apk).digest('hex'));
 });
 
 // ---------- the same in every tool: keep these ----------
@@ -118,13 +146,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('fixed.js') + read('android.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('fixed.js') + read('android.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('the build is one file that loads nothing from elsewhere', () => {

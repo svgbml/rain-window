@@ -16,14 +16,16 @@ jobs:
       - run: |
           VERSION=$(node -p "require('./tool.js').version")
           node build.js
-          gh release create "v$VERSION" dist/*.html --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+          gh release create "v$VERSION" dist/*.html android/release/Rain-Window.apk --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
           cp dist/*.html "v$VERSION.html"
           echo "{\"version\":\"$VERSION\",\"sha256\":\"$(sha256sum "v$VERSION.html" | cut -d' ' -f1)\"}" > latest.json
+          cp android/release/Rain-Window.apk "v$VERSION.apk"
+          cp android/release/android.json android.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -q --orphan program
           git rm -rq --cached .
-          git add -f "v$VERSION.html" latest.json
+          git add -f "v$VERSION.html" latest.json "v$VERSION.apk" android.json
           git commit -qm "v$VERSION"
           git push -f origin program
         env:
