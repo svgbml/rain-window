@@ -79,6 +79,29 @@ const Calc = {
     if (dry(best)) { while (dry(dryFrom - 1)) dryFrom--; while (dry(dryTo + 1)) dryTo++; }
     return { options, best, dry: dry(best), dryFrom, dryTo, allDry: complete && options.every((_, i) => dry(i)), complete };
   },
+  // A fixed trip: { days: [1, 5], start: "07:45", end: "08:30" }, with 0 for Sunday. Returns the first period that has not ended yet:
+  // begin and end as set, and first: the earliest departure that is still possible.
+  nextTime(fixed, now) {
+    const at = (day, clock) => { const d = new Date(now), [h, m] = clock.split(':').map(Number); d.setDate(d.getDate() + day); d.setHours(h, m, 0, 0); return d; };
+    for (let day = -1; day <= 7; day++) {
+      const begin = at(day, fixed.start), end = at(fixed.end < fixed.start ? day + 1 : day, fixed.end).getTime();
+      if (fixed.days.includes(begin.getDay()) && end > now) return { begin: begin.getTime(), end, first: Math.max(begin.getTime(), Calc.firstLeave('', now)) };
+    }
+    return null;
+  },
+  // Which fixed trips need a notification now, and when to look again (0: never). `done` holds the begin of the last period handled per trip.
+  alerts(list, done, lead, now) {
+    const due = [], later = [];
+    for (const f of list) {
+      if (f.notify === 'off') continue;
+      let next = Calc.nextTime(f, now);
+      if (next && done[f.id] === next.begin) next = Calc.nextTime(f, next.end);
+      if (!next) continue;
+      const when = next.begin - lead * MIN;
+      if (when <= now) due.push({ fixed: f, ...next }); else later.push(when);
+    }
+    return { due, next: later.length ? Math.min(...later) : 0 };
+  },
   level: (mm) => (mm < Calc.DRY ? 'dry' : mm < 0.3 ? 'drops' : mm < 1 ? 'wet' : 'soaked'),
   // "17:30" becomes the next moment that the clock shows 17:30; empty means now, rounded up to 5 minutes.
   firstLeave(clock, now) {

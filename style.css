@@ -34,6 +34,7 @@ button:hover { border-color:currentColor }
 #ask input { color-scheme:dark }
 #minutes { width:4.2rem }
 .part { white-space:nowrap }
+@media (max-width:560px) { .part { white-space:normal } }
 
 #chart { position:relative; height:clamp(9rem,26vh,13rem); touch-action:pan-y; cursor:pointer }
 #bars { position:absolute; inset:0 3.6rem 0 0; display:flex }  /* the space on the right is for the scale */
@@ -80,3 +81,22 @@ dialog form { margin-top:1rem }
 .check { display:flex; gap:.5rem; align-items:center; min-height:44px }
 .check input { min-height:0; width:1.2rem; height:1.2rem }
 #updates .row { align-items:center }
+
+#fixed { margin-top:1.75rem }
+#fixed h3 { font-size:1.35rem; margin:0 0 .4rem }
+#fixedList { list-style:none; padding:0 }
+#fixedList li { display:flex; align-items:center; gap:.5rem; border-top:1px solid var(--rule) }
+#fixedList li > button:first-child { flex:1; min-width:0; border-color:transparent; border-radius:0; text-align:left; padding:.6rem 0; display:grid; gap:.1rem }
+#fixedList strong { font-size:1.2rem; line-height:1.25 }
+#fixedList span { color:var(--dim) }
+#notifyState { color:var(--dim); margin-block:.5rem }
+fieldset { border:0; padding:0; margin:0 }
+legend { padding:0 0 .25rem }
+#planDays { display:grid; grid-template-columns:repeat(7,1fr); gap:.25rem }
+.day { position:relative }
+.day input { position:absolute; opacity:0; min-height:0 }
+.day span { display:grid; place-items:center; min-height:44px; border:1px solid var(--rule); border-radius:8px; cursor:pointer }
+.day input:checked + span { background:var(--coat); color:var(--coat-ink); border-color:var(--coat); font-weight:700 }
+.day input:focus-visible + span { outline:3px solid var(--focus); outline-offset:2px }
+#planError { min-height:1.5em; margin-top:.5rem; font-weight:700 }
+#planRoute { color:var(--dim) }
