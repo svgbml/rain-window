@@ -41,7 +41,7 @@ De eerste twee uur komen van de regenradar van Buienradar, per 5 minuten. Daarna
 - De voorgestelde duur gaat uit van 16 km/u op de fiets en 5 km/u lopend.
 - De grenzen voor droog (onder 0,05 mm), nat (vanaf 0,3 mm) en doornat (vanaf 1 mm) zijn zelf gekozen.
 - Buiten het gebied van ICON-D2 kiest de weerdienst een ander model. Dat heeft vaak alleen waarden per uur; het programma meldt dat.
-- Getest in Chromium, met de echte regenradar en het echte zoeken naar plaatsen. Het weermodel is nog alleen met verzonnen antwoorden getest. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
+- Getest in Chromium, met de echte regenradar, het echte weermodel en het echte zoeken naar plaatsen. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
 
 ## Bronnen
 
