@@ -35,6 +35,7 @@ function renderFixed() {
     el('button', { type: 'button', ariaLabel: `${t('fixedEdit')}: ${routeOf(f)}`, onclick: () => openPlan(f) }, t('fixedEdit')));
   }));
   renderNotify(list);
+  renderWidget();
 }
 const dayName = (d) => weekday(new Date(2023, 0, 1 + d).getTime(), 'short'); // 1 January 2023 was a Sunday
 function openFixed(f) {

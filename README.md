@@ -32,6 +32,11 @@ Installeren of een account is niet nodig. Op het startscherm staat een verzonnen
 - De route omdraaien voor de terugweg
 - Vaste tijden bewaren, zoals elke schooldag tussen 07:45 en 08:30, met het advies voor de volgende keer
 - In de app: vooraf een melding met de beste vertrektijd, altijd of alleen als er regen verwacht wordt
+- In de app: een widget op je startscherm met de beste vertrektijd en de regen per vertrektijd
+
+<img src="docs/widget.png" alt="De widget met het advies om 08:10 te vertrekken en daaronder de regen per vertrektijd" width="400">
+
+De widget toont de eerstvolgende vaste tijd, of je laatste route als je geen vaste tijden hebt. Zet hem neer met *Zet de widget op je startscherm* in de app. Hij haalt elk half uur een nieuwe verwachting op. Is je vaste tijd nog meer dan drie uur weg, dan doet hij dat hoogstens om de drie uur. Daarvoor wordt je telefoon niet gewekt: staat het scherm uit, dan werkt hij bij zodra je de telefoon weer gebruikt. Rechts staat van hoe laat de verwachting is; met het pijltje werk je hem meteen bij.
 
 ## Internet en updates
 
@@ -53,7 +58,7 @@ De eerste twee uur komen van de regenradar van Buienradar, per 5 minuten. Daarna
 - De voorgestelde duur gaat uit van 16 km/u op de fiets en 5 km/u lopend.
 - De grenzen voor droog (onder 0,05 mm), nat (vanaf 0,3 mm) en doornat (vanaf 1 mm) zijn zelf gekozen.
 - Buiten het gebied van ICON-D2 kiest de weerdienst een ander model. Dat heeft vaak alleen waarden per uur; het programma meldt dat.
-- Getest in Chromium, met de echte regenradar, het echte weermodel en het echte zoeken naar plaatsen. De app is nagebouwd getest: de pagina in Chromium en de Android-kant met Robolectric. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
+- Getest in Chromium, met de echte regenradar, het echte weermodel en het echte zoeken naar plaatsen. De app is nagebouwd getest: de pagina in Chromium en de Android-kant met Robolectric, ook de widget. Niet getest in Firefox, Safari en op een echte telefoon, en het advies is niet vergeleken met gevallen regen.
 
 ## Bronnen
 
@@ -73,6 +78,6 @@ node flow.js      # speelt het hele gebruik na met een verzonnen weerdienst; --l
 node look.js      # opent het programma in een browser en maakt schermafbeeldingen (heeft Playwright nodig)
 ```
 
-De Android-app staat in `android/`: een klein omhulsel in Java om dezelfde pagina, met `fixed.js` en `android.js` voor vaste tijden en meldingen. `android/build.sh` bouwt en ondertekent hem; de sleutel hoort niet in de repository.
+De Android-app staat in `android/`: een klein omhulsel in Java om dezelfde pagina, met `fixed.js` en `android.js` voor vaste tijden en meldingen, en `widget.js` voor de inhoud van de widget. `android/build.sh` bouwt en ondertekent hem; de sleutel hoort niet in de repository.
 
-Nieuwe versie uitbrengen: verhoog `version` in `tool.js`, draai `android/build.sh`, commit `android/release` en start bij *Actions* de workflow *Release*. Die maakt de release en zet het programma op de branch `program`, waar de updater kijkt. De updater werkt alleen als de repository openbaar is.
+Nieuwe versie uitbrengen: verhoog `version` in `tool.js`, beschrijf de wijzigingen in `NOTES.md`, draai `android/build.sh`, commit `android/release` en start bij *Actions* de workflow *Release*. Die maakt de release en zet het programma op de branch `program`, waar de updater kijkt. De updater werkt alleen als de repository openbaar is.

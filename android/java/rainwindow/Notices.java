@@ -32,15 +32,19 @@ final class Notices {
     static void show(Context c, String id, String title, String text) {
         if (!allowed(c)) return;
         manager(c).createNotificationChannel(new NotificationChannel(CHANNEL, name(c, "channel"), NotificationManager.IMPORTANCE_HIGH));
-        Intent open = new Intent(c, MainActivity.class).setAction("trip:" + id).putExtra(MainActivity.TRIP, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         manager(c).notify(id, 1, new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(c.getResources().getIdentifier("notice", "drawable", c.getPackageName()))
                 .setColor(0xFF33444F)
                 .setContentTitle(title).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
-                .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                .setContentIntent(open(c, id))
                 .setAutoCancel(true).setTimeoutAfter(6 * HOUR)
                 .build());
+    }
+    /** A tap opens the app with this trip; an empty id only opens the app. */
+    static PendingIntent open(Context c, String id) {
+        Intent i = new Intent(c, MainActivity.class).setAction("trip:" + id).putExtra(MainActivity.TRIP, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     private static String name(Context c, String key) { return c.getString(c.getResources().getIdentifier(key, "string", c.getPackageName())); }
 

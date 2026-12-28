@@ -90,6 +90,7 @@ dialog form { margin-top:1rem }
 #fixedList strong { font-size:1.2rem; line-height:1.25 }
 #fixedList span { color:var(--dim) }
 #notifyState { color:var(--dim); margin-block:.5rem }
+#widgetAdd { margin-top:1.25rem }
 fieldset { border:0; padding:0; margin:0 }
 legend { padding:0 0 .25rem }
 #planDays { display:grid; grid-template-columns:repeat(7,1fr); gap:.25rem }

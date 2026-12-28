@@ -38,9 +38,11 @@ async function checkAlerts() {
       remember('alerted', { ...recall('alerted', {}), [fixed.id]: next.begin });
     } catch { failed = true; }
   }
-  const { next } = Calc.alerts(fixedTrips(), recall('alerted', {}), lead(), Date.now());
-  const again = failed ? Date.now() + 5 * MIN : 0;
+  // A trip can also have become due during this check.
+  const { due: left, next } = Calc.alerts(fixedTrips(), recall('alerted', {}), lead(), Date.now());
+  const again = failed ? Date.now() + 5 * MIN : left.length ? Date.now() + 1000 : 0;
   ANDROID.schedule(String(again && next ? Math.min(again, next) : again || next));
+  await updateWidget();
   ANDROID.done();
 }
 

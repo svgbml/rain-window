@@ -1,0 +1,3 @@
+- Nieuw in de Android-app: een widget op je startscherm met de beste vertrektijd en de regen per vertrektijd.
+- De widget toont je eerstvolgende vaste tijd, of je laatste route als je geen vaste tijden hebt.
+- Hij wekt je telefoon niet om bij te werken. Met het pijltje haal je meteen een nieuwe verwachting op.
