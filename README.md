@@ -36,7 +36,7 @@ Installeren of een account is niet nodig. Op het startscherm staat een verzonnen
 
 <img src="docs/widget.png" alt="De widget met het advies om 08:10 te vertrekken en daaronder de regen per vertrektijd" width="400">
 
-De widget toont de eerstvolgende vaste tijd, of je laatste route als je geen vaste tijden hebt. Zet hem neer met *Zet de widget op je startscherm* in de app. Hij haalt elk half uur een nieuwe verwachting op vanaf drie uur voor een vaste tijd, en anders om de drie uur. Daarvoor wordt je telefoon niet gewekt: staat het scherm uit, dan werkt hij bij zodra je de telefoon weer gebruikt. Rechts staat van hoe laat de verwachting is; met het pijltje werk je hem meteen bij.
+De widget toont de eerstvolgende vaste tijd, of je laatste route als je geen vaste tijden hebt. Zet hem neer met *Zet de widget op je startscherm* in de app. Hij haalt elk half uur een nieuwe verwachting op. Is je vaste tijd nog meer dan drie uur weg, dan doet hij dat hoogstens om de drie uur. Daarvoor wordt je telefoon niet gewekt: staat het scherm uit, dan werkt hij bij zodra je de telefoon weer gebruikt. Rechts staat van hoe laat de verwachting is; met het pijltje werk je hem meteen bij.
 
 ## Internet en updates
 
