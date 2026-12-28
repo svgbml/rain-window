@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/rain-window/program/ https://gpsgadget.buienradar.nl/data/ https://api.open-meteo.com/ https://geocoding-api.open-meteo.com/; form-action 'none'; base-uri 'none'">
+<title>Regenvenster</title>
+<link rel="icon" href="data:,">
+<style>
+/* The question sits in a dark cloud; rain falls out of its lower edge, one drop per departure time. Raincoat yellow marks the best one. */
+:root { color-scheme:light dark;
+  --cloud:light-dark(#33444f,#26343e); --cloud-ink:#f3f7f9; --cloud-line:#8fa5b2;
+  --page:light-dark(#e6edf1,#10181e); --ink:light-dark(#17242d,#e6eef2); --dim:light-dark(#485a66,#a7b8c2); --rule:light-dark(#c3d0d7,#2f3f4a);
+  --rain:light-dark(#2f7fc4,#5a9fdc); --coat:#ffcc1d; --coat-ink:#1d2830; --focus:light-dark(#17242d,#ffcc1d);
+  --face:Candara,"Gill Sans Nova","Gill Sans",Ubuntu,Calibri,"Segoe UI",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--page); color:var(--ink); font:1.0625rem/1.5 var(--face); font-variant-numeric:lining-nums }
+[hidden] { display:none !important }
+h1, h2, h3, p, ul { margin:0 }
+h1 { font-size:1.125rem; font-weight:700 }
+h2 { font-size:clamp(2rem,7vw,3.25rem); line-height:1.08; font-weight:700; text-wrap:balance }
+h3 { font-size:1.125rem; margin:1.1rem 0 .3rem }
+p { max-width:62ch }
+a { color:inherit }
+.wrap { max-width:56rem; margin:auto; padding-inline:clamp(1rem,4vw,2rem) }
+button, select, input { font:inherit; color:inherit; min-height:44px; padding:.3rem .8rem; border:1px solid var(--rule); border-radius:8px; background:transparent }
+button, select, summary { cursor:pointer }
+button:hover { border-color:currentColor }
+:focus-visible { outline:3px solid var(--focus); outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem }
+.act { background:var(--coat); color:var(--coat-ink); border-color:var(--coat); font-weight:700 }
+
+#cloud { background:var(--cloud); color:var(--cloud-ink); padding-block:.75rem 1.25rem }
+#cloud :focus-visible { outline-color:var(--coat) }
+.top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.25rem 1rem }
+.top button { border-color:transparent; padding-inline:.6rem }
+.top button:hover { border-color:var(--cloud-line) }
+#ask { max-width:none; margin-top:.75rem; font-size:clamp(1.25rem,3.4vw,1.6rem); line-height:2.1 }
+#ask select, #ask .slot { border:0; border-bottom:2px solid var(--cloud-line); border-radius:0; padding:0 .15rem; font-weight:700; background:var(--cloud); color:var(--cloud-ink); max-width:100%; text-align:left }
+#ask select:hover, #ask .slot:hover { border-bottom-color:var(--coat) }
+#ask input { color-scheme:dark }
+#minutes { width:4.2rem }
+.part { white-space:nowrap }
+@media (max-width:560px) { .part { white-space:normal } }
+
+#chart { position:relative; height:clamp(9rem,26vh,13rem); touch-action:pan-y; cursor:pointer }
+#bars { position:absolute; inset:0 3.6rem 0 0; display:flex }  /* the space on the right is for the scale */
+.opt { flex:1 1 0; min-width:0; padding-inline:1px; position:relative }
+.opt i { display:block; margin:auto; max-width:24px; background:var(--rain); border-radius:0 0 4px 4px }
+.opt.best::before { content:""; position:absolute; inset:0 1px; background:var(--coat); border-radius:0 0 4px 4px }
+.opt.best i { position:relative }
+.opt.on::after { content:""; position:absolute; inset:0 0 -7px; border:2px solid var(--ink); border-top:0; border-radius:0 0 6px 6px }
+#grid span { position:absolute; left:0; right:0; border-bottom:1px solid var(--rule); font-size:.875rem; line-height:1.2; color:var(--dim); text-align:right }
+#axis { position:relative; margin-right:3.6rem; height:1.6rem; margin-top:.6rem; font-size:.9375rem; color:var(--dim); font-variant-numeric:lining-nums tabular-nums }
+#axis span { position:absolute; transform:translateX(-50%) }
+#axis span:first-child { transform:none }
+#answer { margin-top:1rem; display:grid; gap:.4rem; justify-items:start }
+#outcome { font-size:1.3rem }
+#detail { color:var(--dim) }
+details { margin-top:1.25rem; border-top:1px solid var(--rule) }
+summary { min-height:44px; padding-block:.6rem }
+.scroll { overflow-x:auto }
+table { border-collapse:collapse }
+th, td { text-align:left; padding:.3rem 1.5rem .3rem 0; font-weight:400 }
+thead th { color:var(--dim) }
+tbody tr { border-top:1px solid var(--rule) }
+.n { text-align:right; font-variant-numeric:lining-nums tabular-nums }
+#start { padding-block:clamp(2rem,8vh,5rem) 1rem; display:grid; gap:1rem; justify-items:start }
+#note { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; margin-top:1rem; color:var(--dim) }
+#update { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; margin-top:1rem; padding-block:.75rem; border-block:2px solid var(--coat) }
+#update p { flex:1 1 16rem }
+footer { margin-block:1.5rem 2rem; font-size:.9375rem; color:var(--dim); display:flex; flex-wrap:wrap; gap:.25rem 1.5rem }
+.busy #result { opacity:.55 }
+
+dialog { border:0; border-radius:12px; width:min(38rem,94vw); padding:1.25rem; background:var(--page); color:var(--ink) }
+dialog::backdrop { background:rgba(12,20,26,.65) }
+dialog h2 { font-size:1.6rem }
+dialog select { background:var(--page) }
+dialog form { margin-top:1rem }
+#about ul { padding-left:1.2rem }
+#query { width:100%; background:light-dark(#fff,#1a262e) }
+#found, #recent { list-style:none; padding:0 }
+#found li, #recent li { display:flex; border-top:1px solid var(--rule) }
+#found button, #recent button { border-color:transparent; text-align:left }
+#found button:first-child, #recent button:first-child { flex:1 }
+#findState { min-height:1.5em; color:var(--dim) }
+.pick { display:grid; gap:.25rem; margin-top:1.1rem; justify-items:start }
+.check { display:flex; gap:.5rem; align-items:center; min-height:44px }
+.check input { min-height:0; width:1.2rem; height:1.2rem }
+#updates .row { align-items:center }
+
+#fixed { margin-top:1.75rem }
+#fixed h3 { font-size:1.35rem; margin:0 0 .4rem }
+#fixedList { list-style:none; padding:0 }
+#fixedList li { display:flex; align-items:center; gap:.5rem; border-top:1px solid var(--rule) }
+#fixedList li > button:first-child { flex:1; min-width:0; border-color:transparent; border-radius:0; text-align:left; padding:.6rem 0; display:grid; gap:.1rem }
+#fixedList strong { font-size:1.2rem; line-height:1.25 }
+#fixedList span { color:var(--dim) }
+#notifyState { color:var(--dim); margin-block:.5rem }
+#widgetAdd { margin-top:1.25rem }
+fieldset { border:0; padding:0; margin:0 }
+legend { padding:0 0 .25rem }
+#planDays { display:grid; grid-template-columns:repeat(7,1fr); gap:.25rem }
+.day { position:relative }
+.day input { position:absolute; opacity:0; min-height:0 }
+.day span { display:grid; place-items:center; min-height:44px; border:1px solid var(--rule); border-radius:8px; cursor:pointer }
+.day input:checked + span { background:var(--coat); color:var(--coat-ink); border-color:var(--coat); font-weight:700 }
+.day input:focus-visible + span { outline:3px solid var(--focus); outline-offset:2px }
+#planError { min-height:1.5em; margin-top:.5rem; font-weight:700 }
+#planRoute { color:var(--dim) }
+</style>
+</head>
+<body>
+<header id="cloud">
+  <div class="wrap">
+    <div class="top">
+      <h1 data-t="app"></h1>
+      <div class="row">
+        <button type="button" id="clear" data-t="clear"></button>
+        <button type="button" id="help" data-t="help"></button>
+        <button type="button" id="lang"></button>
+      </div>
+    </div>
+    <p id="ask">
+      <select id="mode"></select>
+      <span data-t="fromWord"></span> <button type="button" id="from" class="slot"></button>
+      <span data-t="toWord"></span> <button type="button" id="to" class="slot"></button>
+      <button type="button" id="swap" class="slot">⇄</button><span>.</span>
+      <span class="part"><span data-t="takes"></span> <input type="number" id="minutes" class="slot" min="5" max="360" step="5"> <span data-t="minutes"></span></span>
+      <span class="part"><span data-t="leave"></span> <select id="early"></select> <input type="time" id="clock" class="slot"></span>
+      <span class="part"><span data-t="within"></span> <select id="hours"></select>.</span>
+    </p>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <section id="result" hidden>
+      <div id="chart" role="slider" tabindex="0" aria-orientation="horizontal"><div id="grid"></div><div id="bars"></div></div>
+      <div id="axis" aria-hidden="true"></div>
+      <div id="answer">
+        <h2 id="headline"></h2>
+        <p id="outcome"></p>
+        <p id="detail"></p>
+        <div class="row"><button type="button" id="back" data-t="back"></button><button type="button" id="keep" data-t="keep"></button></div>
+      </div>
+      <details><summary data-t="all"></summary><div class="scroll"><table>
+        <thead><tr><th data-t="leaveCol"></th><th class="n" data-t="mmCol"></th><th data-t="levelCol"></th></tr></thead><tbody id="rows"></tbody>
+      </table></div></details>
+    </section>
+    <section id="start">
+      <h2 data-t="startTitle"></h2>
+      <p data-t="startText"></p>
+      <button type="button" id="example" data-t="example"></button>
+    </section>
+    <div id="note"><p id="status" role="status"></p><button type="button" id="retry" data-t="retry" hidden></button><button type="button" id="exampleStop" data-t="exampleStop" hidden></button></div>
+    <section id="fixed" hidden>
+      <h3 data-t="fixedTitle"></h3>
+      <ul id="fixedList"></ul>
+      <label class="pick" id="leadRow"><span data-t="lead"></span><select id="lead"></select></label>
+      <p id="notifyState"></p>
+      <button type="button" id="notifyAllow" data-t="notifyAllow" hidden></button>
+    </section>
+    <button type="button" id="widgetAdd" data-t="widgetAdd" hidden></button>
+    <div id="update" role="status" hidden>
+      <p id="updateText"></p>
+      <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+      <button type="button" id="updateLater" data-t="updateLater"></button>
+    </div>
+    <footer><a href="https://www.buienradar.nl" target="_blank" rel="noreferrer" data-t="radarCredit"></a> <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" data-t="credit"></a> <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" data-t="geo"></a></footer>
+  </div>
+</main>
+<input type="file" id="files" hidden><div id="hint" hidden></div>
+<dialog id="plan" aria-labelledby="planTitle">
+  <h2 id="planTitle" data-t="planTitle"></h2>
+  <p id="planRoute"></p>
+  <form id="planForm">
+    <fieldset><legend data-t="planDays"></legend><div class="row" id="planDays"></div></fieldset>
+    <div class="row">
+      <label class="pick"><span data-t="planStart"></span><input type="time" id="planStart" required></label>
+      <label class="pick"><span data-t="planEnd"></span><input type="time" id="planEnd" required></label>
+    </div>
+    <label class="pick" id="planNotifyRow"><span data-t="planNotify"></span><select id="planNotify"></select></label>
+    <p id="planError" role="alert"></p>
+    <div class="row"><button class="act" data-t="planSave"></button><button type="button" id="planDelete" data-t="planDelete"></button><button type="button" id="planCancel" data-t="cancel"></button></div>
+  </form>
+</dialog>
+<dialog id="places" aria-labelledby="placesTitle">
+  <h2 id="placesTitle"></h2>
+  <form id="find"><input type="search" id="query" autocomplete="off" data-1p-ignore></form>
+  <p id="findState" role="status"></p>
+  <ul id="found"></ul>
+  <div class="row"><button type="button" id="here" data-t="here"></button><button type="button" id="stay" data-t="stay"></button></div>
+  <h3 id="recentTitle" data-t="recent"></h3>
+  <ul id="recent"></ul>
+  <form method="dialog"><button data-t="cancel"></button></form>
+</dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <label class="pick"><span data-t="theme"></span><select id="theme"></select></label>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'rain-window',          // name of the repository; also the prefix for everything stored in the browser
+  version: '0.3.0',      // the release gets the same number, with a v in front
+  file: 'Rain-Window.html',      // the finished program in dist/
+  connect: ["https://gpsgadget.buienradar.nl/data/","https://api.open-meteo.com/","https://geocoding-api.open-meteo.com/"],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// The calculation, without anything from the screen, so that test.js can run it.
+// All times are in milliseconds since 1970. A "slot" is a piece of time with the rain that falls in it at one place: { start, mm }.
+// Radar gives slots of 5 minutes, the weather model slots of 15; Calc.merge turns both into one list of 5 minutes.
+const MIN = 60000, SLOT = 5 * MIN, QUARTER = 15 * MIN;
+const Calc = {
+  DRY: 0.05, // mm during the whole trip; less than this counts as dry
+  SPEED: { bike: 16, walk: 5 }, // km/h, only used to suggest a duration
+  km(a, b) {
+    const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(h));
+  },
+  // Real roads are longer than a straight line; 1.25 is a rough factor.
+  suggestMinutes: (a, b, mode) => Math.min(360, Math.max(5, Math.round(Calc.km(a, b) * 1.25 / Calc.SPEED[mode] * 12) * 5)),
+  // Points about 2 km apart on the straight line, which is the size of a square in the weather model. At most 10.
+  // Rounded to 2 decimals (about 1 km), so the weather service does not get an exact address.
+  route(a, b) {
+    const n = b ? Math.min(10, Math.max(2, Math.ceil(Calc.km(a, b) / 2) + 1)) : 1;
+    return Array.from({ length: n }, (_, i) => {
+      const f = n > 1 ? i / (n - 1) : 0, at = (k) => Math.round((a[k] + (b ? (b[k] - a[k]) * f : 0)) * 100) / 100;
+      return { lat: at('lat'), lon: at('lon') };
+    });
+  },
+  // Open-Meteo gives seconds, and each value is the sum of the time before it. Returns one list of slots per point.
+  slots: (answer) => [answer].flat().map((p) => p.minutely_15.time.map((s, i) => ({ start: s * 1000 - QUARTER, mm: p.minutely_15.precipitation[i] })).filter((s) => s.mm !== null)),
+  chances: (answer) => [answer].flat()[0].hourly.time.map((s, i) => ({ start: s * 1000 - 60 * MIN, p: [answer].flat()[0].hourly.precipitation_probability[i] })).filter((c) => c.p !== null),
+  // Buienradar covers the Netherlands and the area around it.
+  inRadar: (p) => p.lat >= 50 && p.lat <= 54 && p.lon >= 1 && p.lon <= 9,
+  // Lines such as "087|14:10": 000 is dry, otherwise 10^((value - 109) / 32) mm per hour, for the 5 minutes from that time.
+  // The clock is that of the Netherlands. Only its minutes are used, so the time zone of the device does not matter.
+  radar(text, now) {
+    const lines = [...text.matchAll(/^(\d{1,3})\|\d{2}:(\d{2})\s*$/gm)];
+    if (!lines.length) return [];
+    const first = Math.round((now - lines[0][2] * MIN) / (60 * MIN)) * 60 * MIN + lines[0][2] * MIN;
+    return lines.map(([, v], i) => ({ start: first + i * SLOT, mm: Number(v) ? 10 ** ((v - 109) / 32) / 12 : 0 }));
+  },
+  // The radar where it is available, the model for the rest. Without a model, the first radar value also counts for the 10 minutes before it.
+  merge(model, radar) {
+    const all = new Map(model.flatMap((q) => [0, 1, 2].map((i) => [q.start + i * SLOT, q.mm / 3])));
+    if (!model.length && radar.length) for (const back of [2, 1]) all.set(radar[0].start - back * SLOT, radar[0].mm);
+    for (const s of radar) all.set(s.start, s.mm);
+    const list = [...all].sort((a, b) => a[0] - b[0]).map(([start, mm]) => ({ start, mm }));
+    const gap = list.findIndex((s, i) => i && s.start !== list[i - 1].start + SLOT);
+    return gap < 0 ? list : list.slice(0, gap);
+  },
+  // Expected mm that falls on you when you leave at `leave`; null if the forecast does not cover the trip.
+  tripRain(places, leave, minutes) {
+    let mm = 0;
+    for (let m = 0; m < minutes; m++) {
+      const place = places[Math.round((m + 0.5) / minutes * (places.length - 1))], at = leave + (m + 0.5) * MIN;
+      const slot = place.length ? place[Math.floor((at - place[0].start) / SLOT)] : null;
+      if (!slot || at < slot.start || at >= slot.start + SLOT) return null;
+      mm += slot.mm / 5;
+    }
+    return mm;
+  },
+  // Highest chance of rain in the hours that the trip touches; null if unknown.
+  tripChance(chances, leave, minutes) {
+    const hit = chances.filter((c) => c.start < leave + minutes * MIN && c.start + 60 * MIN > leave).map((c) => c.p);
+    return hit.length ? Math.max(...hit) : null;
+  },
+  step: (hours) => (hours <= 4 ? 5 : hours <= 6 ? 10 : 15), // minutes between two departures
+  // Compares all departures from `first` during `hours`. Returns null if nothing is covered by the forecast.
+  // A shower can come earlier or later than forecast, so a departure also counts half for the rain 15 minutes before and after it.
+  // Among departures that are practically equal, the earliest wins.
+  plan(places, first, hours, minutes) {
+    const step = Calc.step(hours) * MIN, options = [];
+    for (let leave = first; leave <= first + hours * 60 * MIN; leave += step) {
+      const mm = Calc.tripRain(places, leave, minutes);
+      if (mm === null) break;
+      const near = (d) => Calc.tripRain(places, leave + d, minutes) ?? mm;
+      options.push({ leave, mm, score: mm / 2 + near(-QUARTER) / 4 + near(QUARTER) / 4 });
+    }
+    if (!options.length) return null;
+    const lowest = Math.min(...options.map((o) => o.score)), best = options.findIndex((o) => o.score <= lowest + Calc.DRY);
+    const complete = options.at(-1).leave + step > first + hours * 60 * MIN;
+    let dryFrom = best, dryTo = best;
+    const dry = (i) => options[i] && options[i].mm < Calc.DRY;
+    if (dry(best)) { while (dry(dryFrom - 1)) dryFrom--; while (dry(dryTo + 1)) dryTo++; }
+    return { options, best, dry: dry(best), dryFrom, dryTo, allDry: complete && options.every((_, i) => dry(i)), complete };
+  },
+  // A fixed trip: { days: [1, 5], start: "07:45", end: "08:30" }, with 0 for Sunday. Returns the first period that has not ended yet:
+  // begin and end as set, and first: the earliest departure that is still possible.
+  nextTime(fixed, now) {
+    const at = (day, clock) => { const d = new Date(now), [h, m] = clock.split(':').map(Number); d.setDate(d.getDate() + day); d.setHours(h, m, 0, 0); return d; };
+    for (let day = -1; day <= 7; day++) {
+      const begin = at(day, fixed.start), end = at(fixed.end < fixed.start ? day + 1 : day, fixed.end).getTime();
+      if (fixed.days.includes(begin.getDay()) && end > now) return { begin: begin.getTime(), end, first: Math.max(begin.getTime(), Calc.firstLeave('', now)) };
+    }
+    return null;
+  },
+  // Which fixed trips need a notification now, and when to look again (0: never). `done` holds the begin of the last period handled per trip.
+  alerts(list, done, lead, now) {
+    const due = [], later = [];
+    for (const f of list) {
+      if (f.notify === 'off') continue;
+      let next = Calc.nextTime(f, now);
+      if (next && done[f.id] === next.begin) next = Calc.nextTime(f, next.end);
+      if (!next) continue;
+      const when = next.begin - lead * MIN;
+      if (when <= now) due.push({ fixed: f, ...next }); else later.push(when);
+    }
+    return { due, next: later.length ? Math.min(...later) : 0 };
+  },
+  // What the widget shows during the next 24 hours: [{ from, trip, begin, plan }]. Each frame counts until the next one starts.
+  // `trips` holds fixed trips, or one trip without days: that one always starts now or at `early`. trip.at is its forecast, if known.
+  // A new frame starts when the advice changes, or when the first departure has moved by 15 minutes.
+  frames(trips, now) {
+    const frames = [], state = (at) => {
+      const list = trips.map((trip) => (trip.days ? { trip, ...Calc.nextTime(trip, at) } : { trip, begin: Calc.firstLeave(trip.early, at) })).filter((x) => x.begin);
+      if (!list.length) return null;
+      const { trip, begin, first = begin, end } = list.reduce((a, b) => (b.begin < a.begin ? b : a));
+      return { from: at, trip, begin, first, plan: trip.at ? Calc.plan(trip.at.places, first, trip.days ? Math.max(0, (end - first) / 60 / MIN) : trip.hours, trip.minutes) : null };
+    };
+    const advice = ({ trip, begin, plan }) => [trip.id, trip.days && begin, plan && [plan.allDry, plan.options[plan.best].leave, Calc.level(plan.options[plan.best].mm)]].join();
+    // A departure stays possible for one minute after its time.
+    for (let at = now; at < now + 24 * 60 * MIN; at = Math.floor(at / SLOT) * SLOT + SLOT + MIN) {
+      const next = state(at), last = frames.at(-1);
+      if (next && (!last || advice(next) !== advice(last) || next.first - last.first >= QUARTER)) frames.push(next);
+    }
+    return frames;
+  },
+  // When the widget needs a new forecast. Rain changes quickly, so every half hour from 3 hours before a fixed trip and for a trip from now on;
+  // otherwise every 3 hours. The forecast reaches about 42 hours ahead, so for a trip after that there is nothing to fetch yet.
+  refreshAt({ trip, begin }, now) {
+    const HOUR = 60 * MIN;
+    if (!trip.days || begin - now <= 3 * HOUR) return now + 30 * MIN;
+    return Math.max(now + 30 * MIN, Math.min(now + 3 * HOUR, begin - 3 * HOUR), begin - 40 * HOUR);
+  },
+  level: (mm) => (mm < Calc.DRY ? 'dry' : mm < 0.3 ? 'drops' : mm < 1 ? 'wet' : 'soaked'),
+  // "17:30" becomes the next moment that the clock shows 17:30; empty means now, rounded up to 5 minutes.
+  firstLeave(clock, now) {
+    if (!clock) return Math.ceil(now / (5 * MIN)) * 5 * MIN;
+    const d = new Date(now), [h, m] = clock.split(':').map(Number);
+    d.setHours(h, m, 0, 0);
+    if (d < now - MIN) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  },
+};
+globalThis.Calc = Calc;
+</script>
+<script>
+'use strict';
+// Invented weather and places for the example button. Never put real data here: it ends up in a public repository.
+globalThis.Example = {
+  trip: { from: { name: 'Voorbeeldstad', lat: 52, lon: 5 }, to: { name: 'Fictiedorp', lat: 52.03, lon: 5.05 }, mode: 'bike', minutes: 25, early: '', hours: 4 },
+  // mm per 15 minutes from now on: a shower, a dry gap, another shower
+  mm: [0.2, 0.6, 0.9, 0.5, 0.2, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.4, 0.7, 0.5, 0.3, 0.1, 0, 0.1, 0.2, 0.1, 0, 0],
+  // The same shape as the answers of Open-Meteo.
+  rain(now) {
+    const start = Math.floor(now / 9e5) * 900;
+    return { minutely_15: { time: this.mm.map((_, i) => start + (i + 1) * 900), precipitation: this.mm } };
+  },
+  chance(now) {
+    const start = Math.floor(now / 36e5) * 3600, p = [90, 25, 20, 70, 80, 45, 40];
+    return { hourly: { time: p.map((_, i) => start + (i + 1) * 3600), precipitation_probability: p } };
+  },
+};
+</script>
+<script>
+'use strict';
+// Both languages need the same keys; test.js checks that.
+globalThis.TEXT = {
+  nl: {
+    app: 'Regenvenster', clear: 'Vernieuwen',
+    mode: 'Hoe je gaat', mode_bike: 'Ik fiets', mode_walk: 'Ik loop', fromWord: 'van', toWord: 'naar', takes: 'Dat duurt', minutes: 'minuten.', minutesLabel: 'Duur in minuten',
+    leave: 'Ik kan weg', early_now: 'vanaf nu', early_at: 'vanaf', earlyLabel: 'Vroegste vertrek', earlyClock: 'Tijd van het vroegste vertrek', within: 'binnen', hoursLabel: 'Hoe lang je kunt wachten', hours: '{n} uur',
+    pickFrom: 'kies een plaats', noTo: 'dezelfde plek', swap: 'Draai de route om',
+    placeFrom: 'Waar vertrek je?', placeTo: 'Waar ga je heen?', search: 'Plaatsnaam of postcode', here: 'Gebruik mijn locatie', hereName: 'Mijn locatie', stay: 'Dezelfde plek (rondje of buiten zijn)',
+    recent: 'Eerder gekozen', forget: 'Vergeet {name}', searching: 'Bezig met zoeken.', noPlace: 'Niets gevonden. Probeer een grotere plaats in de buurt.', searchFail: 'Zoeken lukte niet. Controleer je internetverbinding.',
+    hereBusy: 'Bezig met je locatie.', hereFail: 'Je locatie is niet beschikbaar. Zoek een plaats op naam.', cancel: 'Annuleren',
+    startTitle: 'Wanneer kun je het droogst weg?', startText: 'Kies hierboven waar je vertrekt. Je ziet dan per vertrektijd hoeveel regen je onderweg krijgt.', example: 'Bekijk een verzonnen voorbeeld',
+    exampleNote: 'Dit is een voorbeeld met verzonnen weer.', exampleStop: 'Sluit het voorbeeld',
+    loading: 'De verwachting wordt opgehaald.', loadFail: 'De verwachting ophalen lukte niet. Controleer je internetverbinding en probeer het opnieuw.', loadBusy: 'De weerdienst krijgt nu te veel aanvragen. Probeer het later opnieuw.', retry: 'Probeer opnieuw',
+    noCover: 'Voor deze tijden is er nog geen verwachting. Kies een vroeger vertrek of een kortere reis.', stale: 'Bijwerken lukte niet. Deze verwachting is van {time}.',
+    now: 'Vertrek nu', any: 'Het blijft droog. Vertrek wanneer je wilt.', at: 'Vertrek om {time}', atPicked: 'Bij vertrek om {time}',
+    level_dry: 'Je komt droog over.', level_drops: 'Je krijgt een paar druppels.', level_wet: 'Je wordt nat.', level_soaked: 'Je wordt doornat.',
+    rain: 'Verwachte regen onderweg: {mm} mm. Aankomst rond {time}.', compare: 'Bij het vroegste vertrek is dat {mm} mm.', chance: 'Kans op regen ergens in dat uur: {p}%.',
+    window: 'Droog bij vertrek tussen {a} en {b}.', noDry: 'Helemaal droog lukt niet in deze periode. Dit is het beste moment.', back: 'Terug naar het beste moment',
+    chart: 'Regen onderweg per vertrektijd', option: '{time}, {mm} mm', bestMark: 'beste', short: 'De verwachting reikt niet verder dan vertrek om {time}.',
+    all: 'Alle vertrektijden', leaveCol: 'Vertrek', mmCol: 'Regen onderweg (mm)', levelCol: 'Gevolg', word_dry: 'droog', word_drops: 'paar druppels', word_wet: 'nat', word_soaked: 'doornat',
+    coarse: 'Hier is geen model met kwartierwaarden beschikbaar. De tijden zijn daardoor minder precies.', fetched: 'Verwachting opgehaald om {time}.',
+    srcBoth: 'De eerste 2 uur komen van de regenradar, de rest van een weermodel.', srcRadar: 'Het weermodel is nu niet bereikbaar. Daarom zie je alleen de regenradar, tot ongeveer 2 uur vooruit.', srcModel: 'Alles komt van een weermodel; de regenradar is hier of nu niet beschikbaar.',
+    radarCredit: 'Regenradar van Buienradar.nl', credit: 'Weermodel van Open-Meteo.com (CC BY 4.0), omgerekend naar regen per reis', geo: 'Plaatsnamen van GeoNames',
+    span: '{n} minuten', keep: 'Bewaar als vaste tijd', fixedTitle: 'Vaste tijden', fixedNone: 'nog geen verwachting', fixedFail: 'verwachting niet opgehaald', fixedAny: 'droog, vertrek wanneer je wilt', fixedBest: 'vertrek om {time}, {word}', fixedEdit: 'Wijzig',
+    planTitle: 'Vaste tijd', planRoute: '{mode} van {from} naar {to}, {n} minuten.', planDays: 'Op welke dagen?', planStart: 'Ik kan weg vanaf', planEnd: 'Uiterlijk weg om', planNotify: 'Melding vooraf', notify_always: 'Altijd', notify_rain: 'Alleen als er regen verwacht wordt', notify_off: 'Geen melding',
+    planSave: 'Bewaar', planDelete: 'Verwijder', planNoDay: 'Kies minstens één dag.', planShort: 'De laatste vertrektijd moet na de eerste liggen, met hoogstens 12 uur ertussen.',
+    lead: 'Hoe lang vooraf de melding komt', leadOption: '{n} minuten', notifyBlocked: 'Android laat meldingen van deze app niet toe.', notifyAllow: 'Meldingen toestaan', notifyNext: 'Volgende melding: {time}.',
+    alertDry: 'Droog: vertrek wanneer je wilt', alertText: '{route}. {level} Verwachte regen onderweg: {mm} mm.', alertRange: '{route}. Droog bij vertrek tussen {a} en {b}.',
+    widgetAdd: 'Zet de widget op je startscherm', widgetDry: 'Het blijft droog', widgetAny: 'Vertrek wanneer je wilt', widgetOld: 'Oude verwachting', widgetTap: 'Tik op het pijltje om bij te werken', widgetNone: 'Kies een route in de app', widgetStamp: 'stand {time}', widgetBusy: 'Bezig', widgetFailed: 'Mislukt',
+    appNew: 'Versie {v} staat klaar; je gebruikt {now}.', appFetch: 'De nieuwe versie wordt opgehaald.', appConfirm: 'Bevestig het bijwerken in het venster van Android.', appAllow: 'Sta toe dat deze app updates installeert en tik daarna weer op Bijwerken.', appAborted: 'Bijwerken is afgebroken.', appFail: 'Bijwerken lukte niet. Probeer het later opnieuw of download de app via Uitleg, Alle versies op GitHub.', appConflict: 'Android weigert de nieuwe versie. Verwijder de app en installeer hem opnieuw via GitHub; je vaste tijden gaan dan verloren.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}. Die krijgen je zoekwoord en de punten op je route, afgerond op ongeveer 1 kilometer. Gekozen plaatsen worden alleen in deze browser bewaard.',
+    limits: ['De eerste 2 uur komen van de regenradar van Buienradar (Nederland en omgeving), daarna van een weermodel. Op de overgang kan de verwachting verspringen.', 'Het is een verwachting. Buien kunnen eerder, later of ernaast vallen, vooral in de zomer.', 'Het advies houdt een marge aan: regen in het kwartier voor en na de reis telt ook mee.', 'De route is een rechte lijn tussen de twee plaatsen, met een gelijkmatige snelheid.', 'De duur is een schatting met 16 km/u op de fiets en 5 km/u lopend. Pas hem aan als je het beter weet.', 'Onder 0,05 mm per reis heet het droog, vanaf 0,3 mm nat en vanaf 1 mm doornat. Die grenzen zijn zelf gekozen.', 'Tijden zijn in de tijdzone van je apparaat.'],
+  },
+  en: {
+    app: 'Rain window', clear: 'Refresh',
+    mode: 'How you travel', mode_bike: 'I cycle', mode_walk: 'I walk', fromWord: 'from', toWord: 'to', takes: 'That takes', minutes: 'minutes.', minutesLabel: 'Duration in minutes',
+    leave: 'I can leave', early_now: 'from now', early_at: 'from', earlyLabel: 'Earliest departure', earlyClock: 'Time of the earliest departure', within: 'within', hoursLabel: 'How long you can wait', hours: '{n} hours',
+    pickFrom: 'choose a place', noTo: 'the same place', swap: 'Reverse the route',
+    placeFrom: 'Where do you leave from?', placeTo: 'Where are you going?', search: 'Place name or postcode', here: 'Use my location', hereName: 'My location', stay: 'The same place (a round trip or being outside)',
+    recent: 'Chosen before', forget: 'Forget {name}', searching: 'Searching.', noPlace: 'Nothing found. Try a larger place nearby.', searchFail: 'Searching failed. Check your internet connection.',
+    hereBusy: 'Finding your location.', hereFail: 'Your location is not available. Search for a place by name.', cancel: 'Cancel',
+    startTitle: 'When can you leave and stay driest?', startText: 'Choose above where you leave from. You then see how much rain you get on the way for each departure time.', example: 'See an invented example',
+    exampleNote: 'This is an example with invented weather.', exampleStop: 'Close the example',
+    loading: 'Getting the forecast.', loadFail: 'Getting the forecast failed. Check your internet connection and try again.', loadBusy: 'The weather service is getting too many requests. Try again later.', retry: 'Try again',
+    noCover: 'There is no forecast for these times yet. Choose an earlier departure or a shorter trip.', stale: 'Refreshing failed. This forecast is from {time}.',
+    now: 'Leave now', any: 'It stays dry. Leave whenever you like.', at: 'Leave at {time}', atPicked: 'If you leave at {time}',
+    level_dry: 'You arrive dry.', level_drops: 'You get a few drops.', level_wet: 'You get wet.', level_soaked: 'You get soaked.',
+    rain: 'Expected rain on the way: {mm} mm. Arrival around {time}.', compare: 'With the earliest departure it is {mm} mm.', chance: 'Chance of rain at some point in that hour: {p}%.',
+    window: 'Dry if you leave between {a} and {b}.', noDry: 'Staying completely dry is not possible in this period. This is the best moment.', back: 'Back to the best moment',
+    chart: 'Rain on the way for each departure time', option: '{time}, {mm} mm', bestMark: 'best', short: 'The forecast goes no further than leaving at {time}.',
+    all: 'All departure times', leaveCol: 'Leave', mmCol: 'Rain on the way (mm)', levelCol: 'Result', word_dry: 'dry', word_drops: 'a few drops', word_wet: 'wet', word_soaked: 'soaked',
+    coarse: 'No model with 15-minute values is available here, so the times are less precise.', fetched: 'Forecast fetched at {time}.',
+    srcBoth: 'The first 2 hours come from the rain radar, the rest from a weather model.', srcRadar: 'The weather model cannot be reached now, so you only see the rain radar, up to about 2 hours ahead.', srcModel: 'Everything comes from a weather model; the rain radar is not available here or now.',
+    radarCredit: 'Rain radar by Buienradar.nl', credit: 'Weather model by Open-Meteo.com (CC BY 4.0), converted to rain per trip', geo: 'Place names from GeoNames',
+    span: '{n} minutes', keep: 'Save as a fixed time', fixedTitle: 'Fixed times', fixedNone: 'no forecast yet', fixedFail: 'forecast not fetched', fixedAny: 'dry, leave whenever you like', fixedBest: 'leave at {time}, {word}', fixedEdit: 'Change',
+    planTitle: 'Fixed time', planRoute: '{mode} from {from} to {to}, {n} minutes.', planDays: 'On which days?', planStart: 'I can leave from', planEnd: 'Leave at the latest', planNotify: 'Notification beforehand', notify_always: 'Always', notify_rain: 'Only if rain is expected', notify_off: 'No notification',
+    planSave: 'Save', planDelete: 'Delete', planNoDay: 'Choose at least one day.', planShort: 'The latest departure must be after the earliest, at most 12 hours apart.',
+    lead: 'How long beforehand the notification comes', leadOption: '{n} minutes', notifyBlocked: 'Android does not allow notifications from this app.', notifyAllow: 'Allow notifications', notifyNext: 'Next notification: {time}.',
+    alertDry: 'Dry: leave whenever you like', alertText: '{route}. {level} Expected rain on the way: {mm} mm.', alertRange: '{route}. Dry if you leave between {a} and {b}.',
+    widgetAdd: 'Put the widget on your home screen', widgetDry: 'It stays dry', widgetAny: 'Leave whenever you like', widgetOld: 'Old forecast', widgetTap: 'Tap the arrow to refresh', widgetNone: 'Choose a route in the app', widgetStamp: 'as of {time}', widgetBusy: 'Busy', widgetFailed: 'Failed',
+    appNew: 'Version {v} is ready; you are using {now}.', appFetch: 'Fetching the new version.', appConfirm: 'Confirm the update in the Android window.', appAllow: 'Allow this app to install updates, then tap Update again.', appAborted: 'The update was cancelled.', appFail: 'Updating failed. Try again later, or download the app through Help, All versions on GitHub.', appConflict: 'Android refuses the new version. Remove the app and install it again from GitHub; your fixed times are then lost.',
+    networkOther: 'The program gets data from: {hosts}. They receive your search term and the points on your route, rounded to about 1 kilometre. Chosen places are only kept in this browser.',
+    limits: ['The first 2 hours come from the Buienradar rain radar (the Netherlands and nearby), after that from a weather model. The forecast can jump where one takes over from the other.', 'This is a forecast. Showers can come earlier, later or miss you, especially in summer.', 'The advice keeps a margin: rain in the 15 minutes before and after the trip also counts.', 'The route is a straight line between the two places, at a steady speed.', 'The duration is an estimate at 16 km/h by bike and 5 km/h on foot. Change it if you know better.', 'Below 0.05 mm per trip is called dry, from 0.3 mm wet and from 1 mm soaked. These limits are our own choice.', 'Times are in the time zone of your device.'],
+  },
+};
+</script>
+<script>
+'use strict';
+// Trips at fixed times, such as every school day between 07:45 and 08:30. Shows the advice for the next time of each trip.
+// Uses forecast(), change() and render() of app.js.
+const LEADS = [15, 30, 60], DAYS = [1, 2, 3, 4, 5, 6, 0];
+const advice = new Map(); // id of a fixed trip: { at, text }
+const fixedTrips = () => recall('fixed', []);
+const lead = () => recall('lead', 30);
+const routeOf = (f) => (f.to ? `${f.from.name} – ${f.to.name}` : f.from.name);
+const planOf = (f, next, answer) => Calc.plan(answer.places, next.first, Math.max(0, (next.end - next.first) / 60 / MIN), f.minutes);
+
+async function loadFixed() {
+  for (const f of fixedTrips()) {
+    const next = Calc.nextTime(f, Date.now());
+    let text;
+    try {
+      const plan = next && planOf(f, next, await forecast(f.from, f.to));
+      if (!plan) text = () => t('fixedNone');
+      else {
+        const best = plan.options[plan.best];
+        text = () => (plan.allDry ? t('fixedAny') : t('fixedBest', { time: clock(best.leave), word: t('word_' + Calc.level(best.mm)) }));
+      }
+    } catch { text = () => t('fixedFail'); }
+    advice.set(f.id, text);
+    renderFixed();
+  }
+}
+function renderFixed() {
+  const list = fixedTrips(), now = Date.now();
+  $('fixed').hidden = !list.length || example;
+  $('fixedList').replaceChildren(...list.map((f) => {
+    const next = Calc.nextTime(f, now), when = !next || today(next.begin) ? '' : `${weekday(next.begin)}: `, says = advice.get(f.id)?.() ?? '…';
+    const line = when + says;
+    return el('li', {}, el('button', { type: 'button', onclick: () => openFixed(f) }, el('strong', {}, line[0].toUpperCase() + line.slice(1)),
+      el('span', {}, `${routeOf(f)}, ${DAYS.filter((d) => f.days.includes(d)).map(dayName).join(' ')} ${f.start}–${f.end}`)),
+    el('button', { type: 'button', ariaLabel: `${t('fixedEdit')}: ${routeOf(f)}`, onclick: () => openPlan(f) }, t('fixedEdit')));
+  }));
+  renderNotify(list);
+  renderWidget();
+}
+const dayName = (d) => weekday(new Date(2023, 0, 1 + d).getTime(), 'short'); // 1 January 2023 was a Sunday
+function openFixed(f) {
+  const next = Calc.nextTime(f, Date.now());
+  change({ from: f.from, to: f.to, mode: f.mode, early: f.start, first: next?.begin ?? null, hours: hoursOf(f) }, true);
+  if (trip.minutes !== f.minutes) change({ minutes: f.minutes });
+  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+const toMinutes = (c) => c.split(':').reduce((h, m) => h * 60 + Number(m), 0);
+const hoursOf = (f) => ((toMinutes(f.end) - toMinutes(f.start) + 1440) % 1440) / 60;
+
+// ---------- making and changing one ----------
+let editing = null;
+function openPlan(f) {
+  editing = f;
+  $('planRoute').textContent = t('planRoute', { mode: t('mode_' + f.mode), from: f.from.name, to: f.to?.name ?? t('noTo'), n: f.minutes });
+  $('planDays').replaceChildren(...DAYS.map((d) => el('label', { className: 'day' }, el('input', { type: 'checkbox', value: d, checked: f.days.includes(d) }), el('span', {}, dayName(d)))));
+  $('planStart').value = f.start;
+  $('planEnd').value = f.end;
+  $('planNotify').replaceChildren(...['rain', 'always', 'off'].map((n) => el('option', { value: n, selected: n === f.notify }, t('notify_' + n))));
+  $('planNotifyRow').hidden = !ANDROID;
+  $('planDelete').hidden = !f.id;
+  $('planError').textContent = '';
+  $('plan').showModal();
+}
+$('keep').onclick = () => {
+  const o = plan.options[Number($('chart').dataset.i)], from = clock24(trip.early ? period().first : o.leave);
+  openPlan({ from: trip.from, to: trip.to, mode: trip.mode, minutes: trip.minutes, days: [new Date(o.leave).getDay()], start: from, end: clock24(o.leave + 60 * MIN), notify: 'rain' });
+};
+$('planForm').onsubmit = (e) => {
+  e.preventDefault();
+  const days = [...$('planDays').querySelectorAll('input:checked')].map((i) => Number(i.value)), f = { ...editing, days, start: $('planStart').value, end: $('planEnd').value, notify: $('planNotify').value };
+  if (!days.length) { $('planError').textContent = t('planNoDay'); return; }
+  if (!(hoursOf(f) > 0 && hoursOf(f) <= 12)) { $('planError').textContent = t('planShort'); return; }
+  const list = fixedTrips();
+  if (f.id) saveFixed(list.map((x) => (x.id === f.id ? f : x))); else saveFixed([...list, { ...f, id: `${Date.now()}` }]);
+  if (f.notify !== 'off') askNotify();
+};
+$('planDelete').onclick = () => saveFixed(fixedTrips().filter((x) => x.id !== editing.id));
+$('planCancel').onclick = () => $('plan').close();
+function saveFixed(list) {
+  remember('fixed', list);
+  advice.clear();
+  $('plan').close();
+  renderFixed();
+  loadFixed();
+  scheduleAlerts();
+}
+</script>
+<script>
+'use strict';
+// Only does something in the Android app, which offers RainAndroid to this page: notifications, updates and the colours of the bars.
+const ANDROID = globalThis.RainAndroid ?? null;
+
+// ---------- notifications for fixed trips ----------
+function renderNotify(list) {
+  const wanted = ANDROID && list.some((f) => f.notify !== 'off');
+  $('leadRow').hidden = !wanted;
+  $('lead').replaceChildren(...LEADS.map((n) => el('option', { value: n, selected: n === lead() }, t('leadOption', { n }))));
+  const allowed = wanted && ANDROID.canNotify(), next = allowed ? Calc.alerts(list, recall('alerted', {}), lead(), Date.now()).next : 0;
+  $('notifyAllow').hidden = !wanted || allowed;
+  $('notifyState').textContent = wanted && !allowed ? t('notifyBlocked') : next ? t('notifyNext', { time: `${today(next) ? '' : `${weekday(next)} `}${clock(next)}` }) : '';
+}
+$('lead').onchange = () => { remember('lead', Number($('lead').value)); scheduleAlerts(); render(); };
+const askNotify = () => { if (ANDROID && !ANDROID.canNotify()) ANDROID.askNotify(); };
+$('notifyAllow').onclick = askNotify;
+globalThis.appPermission = () => { scheduleAlerts(); render(); };
+// Sets the alarm for the next check. A trip that is due now is checked within seconds.
+function scheduleAlerts() {
+  if (!ANDROID) return;
+  const { due, next } = Calc.alerts(fixedTrips(), recall('alerted', {}), lead(), Date.now());
+  ANDROID.schedule(String(due.length ? Date.now() + 1000 : next));
+}
+function alertFor(f, plan) {
+  const best = plan.options[plan.best], route = routeOf(f);
+  if (plan.allDry) return [t('alertDry'), t('alertRange', { route, a: clock(plan.options[0].leave), b: clock(plan.options.at(-1).leave) })];
+  return [t('at', { time: clock(best.leave) }), t('alertText', { route, level: t('level_' + Calc.level(best.mm)), mm: mm(best.mm) })];
+}
+// Runs without a screen. If a forecast fails, the app tries again a few minutes later, as long as the trip has not passed.
+async function checkAlerts() {
+  const now = Date.now(), { due } = Calc.alerts(fixedTrips(), recall('alerted', {}), lead(), now);
+  let failed = false;
+  for (const { fixed, ...next } of due) {
+    try {
+      const plan = planOf(fixed, next, await forecast(fixed.from, fixed.to));
+      if (!plan) throw new Error('no forecast');
+      if (fixed.notify === 'always' || !plan.allDry) ANDROID.show(fixed.id, ...alertFor(fixed, plan));
+      remember('alerted', { ...recall('alerted', {}), [fixed.id]: next.begin });
+    } catch { failed = true; }
+  }
+  // A trip can also have become due during this check.
+  const { due: left, next } = Calc.alerts(fixedTrips(), recall('alerted', {}), lead(), Date.now());
+  const again = failed ? Date.now() + 5 * MIN : left.length ? Date.now() + 1000 : 0;
+  ANDROID.schedule(String(again && next ? Math.min(again, next) : again || next));
+  await updateWidget();
+  ANDROID.done();
+}
+
+// ---------- updates ----------
+// The release workflow puts android.json and the app on the branch "program". Android itself checks that the signature is the same.
+let appNew = null, appState = null;
+const [appCode, appVersion] = ANDROID ? ANDROID.version().split('|') : [];
+function renderApp() {
+  if (!ANDROID) return;
+  const style = getComputedStyle(document.documentElement), dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark = style.colorScheme === 'dark' || (style.colorScheme !== 'light' && dark);
+  ANDROID.colors(...(isDark ? ['#26343e', '#10181e'] : ['#33444f', '#e6edf1']), isDark);
+  $('updates').hidden = false;
+  $('updateAuto').checked = recall('auto', true);
+  $('updateCheck').disabled = appState === 'updateBusy';
+  $('updatePage').href = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  const text = appState && t(appState, { v: appNew?.version, now: appVersion });
+  $('updateState').textContent = text ?? '';
+  $('update').hidden = !appNew || appNew.later;
+  $('updateText').textContent = appNew ? text : '';
+}
+async function checkApp() {
+  appState = 'updateBusy';
+  renderApp();
+  try {
+    const r = await fetch(`https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/android.json`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    const { version, code, sha256 } = await r.json();
+    if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[0-9a-f]{64}$/.test(sha256) || !Number.isInteger(code)) throw new Error('android.json');
+    appNew = code > Number(appCode) ? { version, sha256 } : null;
+    appState = appNew ? 'appNew' : 'updateNone';
+    remember('checked', Date.now());
+  } catch { appState = 'updateFail'; }
+  renderApp();
+}
+globalThis.appUpdate = (state) => { appState = state; renderApp(); }; // the app reports how the update goes
+globalThis.appBack = () => { const open = document.querySelector('dialog[open]'); open?.close(); return !!open; }; // the back button closes a window first
+// A tap on a notification opens its trip.
+globalThis.appOpened = () => { const id = ANDROID.opened(), f = id && fixedTrips().find((x) => x.id === id); if (f) openFixed(f); };
+function startApp() {
+  if (!ANDROID) return;
+  appOpened();
+  $('updateCheck').onclick = checkApp;
+  $('updateInstall').onclick = () => { if (appNew) ANDROID.update(appNew.version, appNew.sha256); };
+  $('updateLater').onclick = () => { appNew.later = true; renderApp(); };
+  $('theme').addEventListener('change', renderApp);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderApp);
+  renderApp();
+  if (recall('auto', true) && Date.now() - recall('checked', 0) > 864e5) checkApp();
+  scheduleAlerts();
+}
+</script>
+<script>
+'use strict';
+// What the widget on the home screen of the Android app shows. Android draws it; this file supplies the content.
+// The content is a list of frames with a start time, so the widget moves along with the clock without fetching anything.
+const HOUR = 60 * MIN;
+const line = (s) => s[0].toUpperCase() + s.slice(1);
+
+// The fixed trips are leading. Without any, the widget shows the route that was used last, from now on.
+async function widgetTrips(now, cached) {
+  const list = fixedTrips(), last = recall('trip', {});
+  if (!list.length) return last.from ? [{ ...empty, ...last, at: await widgetForecast(last, cached) }] : [];
+  // Only the forecasts of trips that can come into view; the others are looked at later.
+  const soon = Calc.frames(list, now).map((f) => f.trip);
+  return Promise.all(list.map(async (f) => (soon.includes(f) ? { ...f, at: await widgetForecast(f, cached) } : f)));
+}
+async function widgetForecast(trip, cached) {
+  const known = cached ? forecasts.get(JSON.stringify(Calc.route(trip.from, trip.to))) : await forecast(trip.from, trip.to);
+  if (!known) throw new Error('no forecast');
+  return known;
+}
+function widgetFrame({ from, trip, begin, plan }) {
+  const other = (ms) => new Date(ms).toDateString() !== new Date(from).toDateString(), at = trip.at?.at;
+  const day = begin && other(begin) ? `${weekday(begin)}, ` : '', stamp = at ? t('widgetStamp', { time: `${other(at) ? `${weekday(at, 'short')} ` : ''}${clock(at)}` }) : '';
+  const base = { from, id: trip.id ?? '', route: line(`${day}${routeOf(trip)}`), stamp, bars: [], best: -1 };
+  if (!plan) return { ...base, title: trip.start ? `${trip.start}–${trip.end}` : t('widgetOld'), sub: line(t('fixedNone')) };
+  const { options, best, allDry } = plan, o = options[best];
+  return { ...base, title: allDry ? t('widgetDry') : best === 0 && o.leave <= from + 5 * MIN ? t('now') : t('at', { time: clock(o.leave) }),
+    sub: allDry ? t('widgetAny') : `${line(t('word_' + Calc.level(o.mm)))}${o.mm < Calc.DRY ? '' : `, ${mm(o.mm)} mm`}`,
+    bars: options.map((x) => Math.round(x.mm * 1000) / 1000), best: allDry ? -1 : best, a: clock(options[0].leave), b: clock(options.at(-1).leave) };
+}
+// With `cached`, only forecasts that the open app already has are used, and nothing changes if one is missing.
+async function updateWidget(cached) {
+  if (!ANDROID?.hasWidget()) return;
+  const now = Date.now(), text = { busy: t('widgetBusy'), failed: t('widgetFailed'), refresh: t('clear') };
+  let trips;
+  try { trips = await widgetTrips(now, cached); } catch { return; }
+  const frames = Calc.frames(trips, now), shown = frames.map(widgetFrame);
+  if (frames.length) shown.push({ from: now + 24 * HOUR, title: t('widgetOld'), sub: t('widgetTap'), route: t('app'), stamp: '', id: '', bars: [], best: -1 });
+  else shown.push({ from: now, title: t('widgetNone'), sub: '', route: t('app'), stamp: '', id: '', bars: [], best: -1 });
+  ANDROID.widget(JSON.stringify({ ...text, frames: shown }), String(frames.length ? Calc.refreshAt(frames[0], now) : 0));
+}
+let widgetTimer;
+function renderWidget() { // called after every change of the screen
+  if (!ANDROID || background) return;
+  $('widgetAdd').hidden = !trip.from || example || ANDROID.hasWidget() || !ANDROID.canAddWidget();
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(() => updateWidget(true), 400);
+}
+$('widgetAdd').onclick = () => ANDROID.addWidget();
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, recall, remember and start. Its Clear button (here "Refresh") loads the page again.
+const HOURS = [2, 3, 4, 6, 12], REFRESH = 10 * MIN, API = 'https://api.open-meteo.com/v1/forecast', RADAR = 'https://gpsgadget.buienradar.nl/data/raintext', GEO = 'https://geocoding-api.open-meteo.com/v1/search';
+const background = location.search === '?background'; // the Android app checks the fixed trips without a screen
+const empty = { from: null, to: null, mode: 'bike', minutes: 30, early: '', first: null, hours: 4 };
+let trip = { ...empty, ...recall('trip', {}) };
+let data = null;     // { places, chances, radar, model, coarse, at } of the current route
+let example = false, busy = false, problem = null, picked = null, plan = null, target = 'from', request = 0;
+
+const clock = (ms) => new Date(ms).toLocaleTimeString(lang === 'nl' ? 'nl-NL' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+const mm = (n) => num(n, n < 1 ? 2 : 1);
+const save = () => { if (!example) remember('trip', trip); };
+
+// ---------- weather ----------
+async function ask(params) {
+  const r = await fetch(`${API}?${new URLSearchParams(params)}`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+  const body = await r.json().catch(() => null);
+  if (!r.ok || !body) throw Object.assign(new Error(body?.reason ?? r.status), { status: r.status });
+  return body;
+}
+async function askRadar(point) {
+  if (!Calc.inRadar(point)) return [];
+  try {
+    const r = await fetch(`${RADAR}?${new URLSearchParams(point)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+    return r.ok ? Calc.radar(await r.text(), Date.now()) : [];
+  } catch { return []; }
+}
+// ICON-D2 has real 15-minute values for the Netherlands and its neighbours. Elsewhere the service chooses a model.
+async function askModel(at) {
+  const rain = { ...at, minutely_15: 'precipitation', forecast_minutely_15: 168 };
+  try {
+    const near = await ask({ ...rain, models: 'icon_d2' }).then(Calc.slots).catch((e) => { if (e.status !== 400) throw e; return []; });
+    if (near.length && near.every((p) => p.length)) return { model: near, coarse: false };
+    return { model: Calc.slots(await ask(rain)), coarse: true };
+  } catch (error) { return { model: null, coarse: false, error }; }
+}
+const forecasts = new Map(); // answers of the last minutes, per route
+async function forecast(from, to, fresh) {
+  const points = Calc.route(from, to), key = JSON.stringify(points), known = forecasts.get(key);
+  if (!fresh && known && Date.now() - known.at < REFRESH) return known;
+  const at = { latitude: points.map((p) => p.lat).join(), longitude: points.map((p) => p.lon).join(), timeformat: 'unixtime' };
+  // The first two hours come from the rain radar, the rest from a weather model. One of the two is enough for an answer.
+  const chance = ask({ latitude: points[0].lat, longitude: points[0].lon, timeformat: 'unixtime', hourly: 'precipitation_probability', forecast_hours: 43 }).then(Calc.chances).catch(() => []);
+  const [radars, { model, coarse, error }, chances] = await Promise.all([Promise.all(points.map(askRadar)), askModel(at), chance]);
+  const radar = radars.every((r) => r.length);
+  if (!model && !radar) throw error;
+  const answer = { places: points.map((_, i) => Calc.merge(model?.[i] ?? [], radars[i])), chances, radar, model: !!model, coarse, at: Date.now() };
+  forecasts.set(key, answer);
+  return answer;
+}
+async function load(fresh) {
+  if (!trip.from || example) return;
+  const mine = ++request;
+  busy = true; problem = null;
+  render();
+  try {
+    const answer = await forecast(trip.from, trip.to, fresh === true);
+    if (mine !== request) return; // the route changed in the meantime
+    data = answer;
+  } catch (e) {
+    if (mine !== request) return;
+    problem = e.status === 429 ? 'loadBusy' : 'loadFail';
+  }
+  busy = false;
+  render();
+}
+
+// ---------- the answer ----------
+// The day of a fixed trip can be later than the next time the clock shows it. If the period has already begun, only the rest counts.
+function period() {
+  const now = Date.now(), end = trip.first + trip.hours * 60 * MIN;
+  if (!trip.first || end <= now) return { first: Calc.firstLeave(trip.early, now), hours: trip.hours };
+  const first = Math.max(trip.first, Calc.firstLeave('', now));
+  return { first, hours: Math.max(0, (end - first) / 60 / MIN) };
+}
+const today = (ms) => new Date(ms).toDateString() === new Date().toDateString();
+const weekday = (ms, weekday = 'long') => new Date(ms).toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB', { weekday });
+function render() { // called at the start and after every change
+  const { from, to, mode, minutes, early, hours } = trip, now = period(), { first } = now;
+  $('mode').replaceChildren(...['bike', 'walk'].map((m) => el('option', { value: m, selected: m === mode }, t('mode_' + m))));
+  $('hours').replaceChildren(...[...new Set([...HOURS, hours])].sort((a, b) => a - b).map((n) => el('option', { value: n, selected: n === hours }, HOURS.includes(n) ? t('hours', { n }) : t('span', { n: num(n * 60) }))));
+  $('early').replaceChildren(el('option', { value: 'now', selected: !early }, t('early_now')), el('option', { value: 'at', selected: !!early }, early && !today(first) ? `${weekday(first)} ${t('early_at')}` : t('early_at')));
+  $('from').textContent = from?.name ?? t('pickFrom');
+  $('to').textContent = to?.name ?? t('noTo');
+  $('swap').hidden = !from || !to;
+  $('clock').hidden = !early;
+  if (document.activeElement !== $('clock')) $('clock').value = early;
+  if (document.activeElement !== $('minutes')) $('minutes').value = minutes;
+  for (const [id, key] of [['mode', 'mode'], ['hours', 'hoursLabel'], ['early', 'earlyLabel'], ['clock', 'earlyClock'], ['minutes', 'minutesLabel'], ['swap', 'swap'], ['query', 'search'], ['chart', 'chart']]) $(id).ariaLabel = t(key);
+  $('swap').title = t('swap');
+  $('query').placeholder = t('search');
+
+  plan = data && Calc.plan(data.places, first, now.hours, minutes);
+  document.body.classList.toggle('busy', busy && !!plan);
+  $('start').hidden = !!from;
+  $('result').hidden = !plan;
+  $('retry').hidden = !problem;
+  $('exampleStop').hidden = !example;
+  const notes = [];
+  if (example) notes.push(t('exampleNote'));
+  else if (busy && !data) notes.push(t('loading'));
+  else if (problem) notes.push(t(problem), ...(data ? [t('stale', { time: clock(data.at) })] : []));
+  if (data && !plan) notes.push(t('noCover'));
+  if (plan && !plan.complete) notes.push(t('short', { time: clock(plan.options.at(-1).leave) }));
+  if (data && !example && !problem) notes.push(t('fetched', { time: clock(data.at) }), t(!data.radar ? 'srcModel' : data.model ? 'srcBoth' : 'srcRadar'), ...(data.coarse ? [t('coarse')] : []));
+  $('status').textContent = notes.join(' ');
+  renderApp();
+  $('keep').hidden = !plan || example;
+  if (plan) renderPlan();
+  renderFixed();
+}
+function renderPlan() {
+  const { options } = plan, top = Math.max(0.5, ...options.map((o) => o.mm)) * 1.08;
+  const unit = [0.25, 0.5, 1, 2, 5, 10, 20, 50].find((u) => top / u <= 4) ?? 100;
+  $('grid').replaceChildren(...Array.from({ length: Math.floor(top / unit) }, (_, i) => {
+    const line = el('span', {}, `${num((i + 1) * unit)} mm`);
+    line.style.bottom = `${100 - (i + 1) * unit / top * 100}%`;
+    return line;
+  }));
+  $('bars').replaceChildren(...options.map((o, i) => {
+    const bar = el('i');
+    bar.style.height = o.mm < 0.005 ? '0' : `max(2px,${o.mm / top * 100}%)`;
+    return el('div', { className: i === plan.best ? 'opt best' : 'opt', title: t('option', { time: clock(o.leave), mm: mm(o.mm) }) }, bar);
+  }));
+  // Whole hours on the axis, or half hours when the period is short.
+  const every = (trip.hours <= 1.5 ? 15 : trip.hours <= 3 ? 30 : trip.hours <= 6 ? 60 : 120) * MIN, span = options.length, shift = new Date(options[0].leave).getTimezoneOffset() * MIN;
+  $('axis').replaceChildren(...options.flatMap((o, i) => {
+    if (i && ((o.leave - shift) % every || i < span * 0.13 || i > span * 0.95)) return [];
+    const label = el('span', {}, clock(o.leave));
+    label.style.left = i ? `${(i + 0.5) / span * 100}%` : '0';
+    return [label];
+  }));
+  $('rows').replaceChildren(...options.map((o) => el('tr', {}, el('th', { scope: 'row' }, clock(o.leave)), el('td', { className: 'n' }, mm(o.mm)), el('td', {}, t('word_' + Calc.level(o.mm))))));
+  renderPick();
+}
+function renderPick() {
+  const { options, best } = plan, found = picked === null ? -1 : options.findIndex((o) => o.leave === picked), i = found < 0 ? best : found, o = options[i];
+  [...$('bars').children].forEach((b, k) => b.classList.toggle('on', k === i));
+  const isBest = i === best, time = clock(o.leave);
+  $('headline').textContent = !isBest ? t('atPicked', { time }) : plan.allDry ? t('any') : best === 0 && !trip.early ? t('now') : t('at', { time });
+  $('outcome').textContent = t('level_' + Calc.level(o.mm));
+  const chance = Calc.tripChance(data.chances, o.leave, trip.minutes);
+  $('detail').textContent = [isBest && !plan.dry && t('noDry'), isBest && plan.dry && !plan.allDry && plan.dryTo > plan.dryFrom && t('window', { a: clock(options[plan.dryFrom].leave), b: clock(options[plan.dryTo].leave) }),
+    t('rain', { mm: mm(o.mm), time: clock(o.leave + trip.minutes * MIN) }), i > 0 && !plan.allDry && t('compare', { mm: mm(options[0].mm) }), chance !== null && t('chance', { p: num(chance) })].filter(Boolean).join(' ');
+  $('back').hidden = isBest;
+  const c = $('chart');
+  c.ariaValueMin = 0; c.ariaValueMax = options.length - 1; c.ariaValueNow = i;
+  c.ariaValueText = `${t('option', { time, mm: mm(o.mm) })}${isBest ? `, ${t('bestMark')}` : ''}`;
+  c.dataset.i = i;
+}
+const pick = (i) => { picked = plan.options[Math.max(0, Math.min(plan.options.length - 1, i))].leave; renderPick(); };
+const pickAt = (e) => { const b = $('bars').getBoundingClientRect(); pick(Math.floor((e.clientX - b.left) / b.width * plan.options.length)); };
+$('chart').onpointerdown = (e) => { if (e.button === 0) { pickAt(e); $('chart').setPointerCapture(e.pointerId); } };
+$('chart').onpointermove = (e) => { if (e.buttons & 1) pickAt(e); };
+$('chart').onkeydown = (e) => {
+  const i = Number($('chart').dataset.i), to = { ArrowRight: i + 1, ArrowUp: i + 1, ArrowLeft: i - 1, ArrowDown: i - 1, PageUp: i + 6, PageDown: i - 6, Home: 0, End: 1e9 }[e.key];
+  if (to !== undefined) { e.preventDefault(); pick(to); }
+};
+$('back').onclick = () => { picked = null; renderPick(); $('chart').focus(); };
+
+// ---------- the question ----------
+function change(part, reload) {
+  const route = 'from' in part || 'to' in part;
+  trip = { ...trip, ...part };
+  if ((route || 'mode' in part) && trip.from && trip.to) trip.minutes = Calc.suggestMinutes(trip.from, trip.to, trip.mode);
+  if ('early' in part && !('first' in part)) trip.first = null;
+  picked = null;
+  save();
+  if (reload && !example) { data = null; load(); } else render();
+}
+$('mode').onchange = () => change({ mode: $('mode').value });
+$('hours').onchange = () => change({ hours: Number($('hours').value) });
+$('minutes').onchange = () => { const n = Math.round(Number($('minutes').value)); if (n >= 1) change({ minutes: Math.min(360, n) }); $('minutes').value = trip.minutes; };
+$('early').onchange = () => { change({ early: $('early').value === 'now' ? '' : clock24(Calc.firstLeave('', Date.now()) + 60 * MIN) }); if (trip.early) $('clock').focus(); };
+$('clock').onchange = () => { if ($('clock').value) change({ early: $('clock').value }); };
+$('swap').onclick = () => change({ from: trip.to, to: trip.from }, true);
+const clock24 = (ms) => { const d = new Date(ms); return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'); };
+
+// ---------- choosing a place ----------
+const recents = () => recall('places', []);
+const same = (a, b) => a.name === b.name && a.lat === b.lat && a.lon === b.lon;
+function choose(place) {
+  if (place) remember('places', [place, ...recents().filter((p) => !same(p, place) && p.name !== t('hereName'))].slice(0, 8));
+  $('places').close();
+  if (example) { example = false; trip = { ...empty, ...recall('trip', {}) }; }
+  change({ [target]: place }, true);
+}
+function renderRecents() {
+  const list = recents();
+  $('recentTitle').hidden = !list.length;
+  $('recent').replaceChildren(...list.map((p) => el('li', {}, el('button', { type: 'button', onclick: () => choose(p) }, p.name),
+    el('button', { type: 'button', ariaLabel: t('forget', p), title: t('forget', p), onclick: () => { remember('places', recents().filter((q) => !same(p, q))); renderRecents(); } }, '×'))));
+}
+function openPlaces(which) {
+  target = which;
+  $('placesTitle').textContent = t(which === 'from' ? 'placeFrom' : 'placeTo');
+  $('stay').hidden = which === 'from';
+  $('query').value = '';
+  $('findState').textContent = '';
+  $('found').replaceChildren();
+  renderRecents();
+  $('places').showModal();
+  $('query').focus();
+}
+$('from').onclick = () => openPlaces('from');
+$('to').onclick = () => openPlaces('to');
+$('stay').onclick = () => choose(null);
+let timer, search = 0;
+async function find() {
+  clearTimeout(timer);
+  const name = $('query').value.trim(), mine = ++search;
+  if (name.length < 2) { $('found').replaceChildren(); $('findState').textContent = ''; return; }
+  $('findState').textContent = t('searching');
+  let list = null;
+  try {
+    const r = await fetch(`${GEO}?${new URLSearchParams({ name, count: 8, language: lang })}`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+    if (r.ok) list = (await r.json()).results ?? [];
+  } catch { /* shown below */ }
+  if (mine !== search) return;
+  $('findState').textContent = list === null ? t('searchFail') : list.length ? '' : t('noPlace');
+  $('found').replaceChildren(...(list ?? []).map((p) => el('li', {}, el('button', { type: 'button', onclick: () => choose({ name: p.name, lat: p.latitude, lon: p.longitude }) }, [p.name, p.admin1, p.country].filter(Boolean).join(', ')))));
+}
+$('query').oninput = () => { clearTimeout(timer); timer = setTimeout(find, 350); };
+$('find').onsubmit = (e) => { e.preventDefault(); find(); };
+$('here').onclick = () => {
+  $('findState').textContent = t('hereBusy');
+  const fail = () => { $('findState').textContent = t('hereFail'); };
+  if (!navigator.geolocation) return fail();
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    const round = (n) => Math.round(n * 100) / 100;
+    if ($('places').open) choose({ name: t('hereName'), lat: round(coords.latitude), lon: round(coords.longitude) });
+  }, fail, { timeout: 15000, maximumAge: 300000 });
+};
+
+// ---------- example, and keeping the forecast fresh ----------
+$('example').onclick = () => {
+  const now = Date.now();
+  request++; busy = false; problem = null; picked = null;
+  example = true; trip = { ...Example.trip };
+  data = { places: Calc.slots(Example.rain(now)).map((m) => Calc.merge(m, [])), radar: false, model: true, chances: Calc.chances(Example.chance(now)), coarse: false, at: now };
+  render();
+};
+$('exampleStop').onclick = () => { example = false; data = null; trip = { ...empty, ...recall('trip', {}) }; render(); load(); };
+$('retry').onclick = () => load(true);
+const tick = () => { if (document.hidden) return; if (data && !example && !busy && Date.now() - data.at > REFRESH) load(true); else if (!$('places').open) render(); };
+setInterval(tick, MIN);
+document.addEventListener('visibilitychange', tick);
+if (background) { start(); checkAlerts(); } else { start(); load(); loadFixed(); startApp(); }
+</script>
+</body>
+</html>
